@@ -70,7 +70,7 @@ setting.
   under the inbox folder's lock (a streaming folder,
   `mycelium-container-document`), on the record around it,
   the file written: its offset back, the sender's confirmation.
-  `answered(dir, offset)` waits for its response in the outbox folder
+  `completed(dir, offset)` waits for its response in the outbox folder
   under the same offset. The mrepo's own requests take their offsets
   from the same lock (`offsetOf(ctx)`, the runtime's `ctx.offset`).
 - **The boxes are layers**, `inbox` and `outbox` (non-atomic): posting is a
