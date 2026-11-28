@@ -1,8 +1,9 @@
 import test from 'brittle'
-import { readdirSync } from 'bare-fs'
+import { readdirSync, mkdtempSync, rmSync } from 'bare-fs'
+import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
-import { check, matches, missing, hookOf, parse, words, record, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send } from '../index.js'
+import { check, matches, missing, hookOf, parse, words, record, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -140,13 +141,31 @@ test('hooks: a file a transition, its lines simple commands; a script\'s lines, 
 test('a line sent: a request, the mrepo\'s own; its offset given back beside the request returned', async (t) => {
   const submitted = []
   const back = { returned: { status: 'done', message: 'Read.', attachments: [] } }
-  const runtime = { uri: 'local/x', submit: async request => { submitted.push(request); return 1764000000123 }, answer: async () => back }
+  const runtime = { uri: 'local/x', submit: async request => { submitted.push(request); return 1764000000123 }, completedBy: async () => back }
   t.alike(await send(runtime, ['crud/create', 'a b', '{"n":1}']), { offset: 1764000000123, request: back }, 'the request returned, and the offset it was given')
   t.alike([submitted[0].command, submitted[0].from, submitted[0].to, submitted[0].reply], ['crud/create "a b" "{\\"n\\":1}"', 'local/x', 'local/x', '/local/x/outbox'], 'its words written as a line; from and to the mrepo, its answer to its outbox')
   await send(runtime, 'crud/read .')
   t.is(submitted[1].command, 'crud/read .', 'a line: as typed')
   for (const w of [['a'], ['a b', ''], ['it\'s', '"q"', 'back\\slash', 'tab\there']]) t.alike(words(lineOf(w)), w, 'words written as a line read back the same')
   t.alike(await send({ own: async line => ({ line }) }, ['service/start']), { offset: null, request: { line: 'service/start' } }, 'the runtime\'s own: placed by it, no offset')
+})
+
+test('a line sent with neither the runtime\'s calls nor its own: dropped into the inbox folder, the completed request waited for in the outbox folder; none in time, said', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'send-'))
+  t.teardown(() => rmSync(dir, { recursive: true, force: true }))
+  // the mrepo stood in for: what arrives in its inbox folder returned done to its outbox folder, under the same offset
+  const tick = setInterval(() => {
+    for (const offset of inboxOf(dir).list({ ascending: true })) {
+      if (outboxOf(dir).has(offset)) continue
+      const req = inboxOf(dir).read(offset).value
+      if (req.command === 'crud/read quiet') continue
+      outboxOf(dir).put(offset, record('/local/x/outbox', returned(req, 'done', 'Read.'), offset))
+    }
+  }, 20)
+  t.teardown(() => clearInterval(tick))
+  const { offset, request } = await send({ dir, uri: 'local/x' }, ['crud/read', '.'], { timeout: 5 })
+  t.alike([typeof offset, request.command, request.from, request.reply, request.returned.status], ['number', 'crud/read .', 'local/x', '/local/x/outbox', 'done'], 'dropped, its offset; the request returned, read from the outbox folder')
+  await t.exception(send({ dir, uri: 'local/x' }, 'crud/read quiet', { timeout: 0.3 }), /no response in 0.3 s: crud\/read quiet/, 'none in time: said')
 })
 
 test('a script\'s command: its URI where its lines run, then the lines, one argument', (t) => {

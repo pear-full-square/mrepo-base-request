@@ -4,7 +4,7 @@ The parts of mrepo-base-request, a file each, imported by its `index.js`.
 
 | file | |
 |---|---|
-| `attachment.js` | An answer's attachments between a value and the wrapper it is kept and sent as (`wrapped`, `opened`, `handed`): on `mycelium-value`'s `avro` handler, by the types the mrepo holds; a wrapper handed to action code passed on as it came. |
+| `attachment.js` | An answer's attachments between a value and the wrapper it is kept and sent as (`wrapped`, `opened`, `handed`; `needed`, the types a value written asks for that are not held): on `mycelium-value`'s `avro` handler, by the types the mrepo holds; a wrapper handed to action code passed on as it came. |
 | `boxes.js` | A repository's boxes, as layers: `inbox` and `outbox`, non-atomic (git on disk), streaming: a record a document under its offset, in folders by its digits; the drop method, the one way a record is dropped into an inbox; nothing removed (housekeeping later). |
 | `command.js` | A command: a request as it is typed, its parts in order, `<protocol>/<action> <URI> <argument>...`, interpreted into the form the mrepo works with. |
 | `flags.js` | A request's flags: what is asked of the way a request is handled, beside what it asks for; the flags there are, `flags/`, read, none named. |
