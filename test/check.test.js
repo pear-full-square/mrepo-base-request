@@ -33,7 +33,7 @@ test('a command interpreted: its parts, the default action, the URI its segments
   t.alike(interpret(['boot/deploy', 'host', 'haiccing/base-component-haicc'], {}, STANDING), { protocol: 'boot', action: 'deploy', uri: ['main', 'host'], args: ['haiccing/base-component-haicc'] }, 'an array of parts; written from outside: the prefix main, then the URI as it is, two segments')
   t.alike(interpret(words('help/get . packages oneliner'), {}, STANDING), { protocol: 'help', action: 'get', uri: ['main', '.'], args: ['packages', 'oneliner'] }, 'a string, split at its spaces; . is the position itself')
   t.alike(interpret(['service/initialise'], {}, STANDING), { protocol: 'service', action: 'initialise', uri: ['main', '.'], args: [] }, 'no URI: the position itself')
-  t.alike(interpret(['boot/deploy', 'swarms/swarm-1/node-1', 'x'], {}, STANDING).uri, ['main', 'swarms/swarm-1/node-1'], 'a URI of several name parts: one segment, whole')
+  t.alike(interpret(['boot/deploy', 'swarms/swarm-1/peer-1', 'x'], {}, STANDING).uri, ['main', 'swarms/swarm-1/peer-1'], 'a URI of several name parts: one segment, whole')
   t.alike(interpret(['protocol/activate', '.', 'help']), { protocol: 'protocol', action: 'activate', uri: ['main', '.'], args: ['help'] }, 'nothing said of where it stands: main, the mrepo\'s own too')
   t.alike(interpret(['crud/read', '.'], {}, ['main', 'swarms/swarm-1']).uri, ['main', 'swarms/swarm-1', '.'], 'at a position: the parts before its URI, kept apart')
   t.alike(interpret(['boot/deploy', './host', 'x'], {}, STANDING).uri, ['main', 'host'], './host is host')
