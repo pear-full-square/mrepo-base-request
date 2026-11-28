@@ -62,26 +62,23 @@ test('returned: completed, done or failed, with what is said; its attachments by
 // what an mrepo holds, stood in for: AVRO's own types by their URI, no other
 const TYPES = { type: uri => { const t = primitiveOf(uri); if (!t) throw new Error(`type not held: ${uri}`); return t } }
 
-test('attachments: a value into the wrapper and back; a pointer kept; a wrapper passed on unchanged; what does not fit, a type not held: said', (t) => {
+test('attachments: a value into the wrapper and back; a pointer kept; a wrapper passed on unchanged; what cannot be written, a type not held: said; its form not checked', (t) => {
   const w = wrapped(TYPES, [{ name: 'A text', type: 'avro/string', value: 'said' }, { name: 'A count', type: 'avro/long', value: 3 }, { name: 'Nothing', type: 'avro/null', value: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', at: 'local/host/request/done' }])
   t.alike(w, [{ name: 'A text', type: 'avro/string', content: 'CHNhaWQ=', at: null }, { name: 'A count', type: 'avro/long', content: 'Bg==', at: null }, { name: 'Nothing', type: 'avro/null', content: '', at: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', content: null, at: 'local/host/request/done' }], 'a value: the wrapper, its content the bytes by its type, base64; a pointer: where its value is')
   t.alike(opened(TYPES, w), [{ name: 'A text', type: 'avro/string', value: 'said' }, { name: 'A count', type: 'avro/long', value: 3 }, { name: 'Nothing', type: 'avro/null', value: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', at: 'local/host/request/done' }], 'and back: each its value; a pointer its name, its type, where')
   t.alike(wrapped(TYPES, w), w, 'a wrapper already built: passed on unchanged, told by its key')
   t.alike(wrapped(null, w), w, 'no types held: wrappers and pointers still passed on')
-  const other = [{ name: 'A node', type: 'haiccing/base-package-rns/lookup-entry', content: 'AAE=', at: null }]
+  const other = [{ name: 'A peer', type: 'haiccing/base-package-rns/lookup-entry', content: 'AAE=', at: null }]
   const [kept] = opened(TYPES, other)
   t.alike({ ...kept }, other[0], 'a type not held: the wrapper handed as it is')
-  t.exception(() => kept.value, /value not read: A node \(type not held: haiccing\/base-package-rns\/lookup-entry\)/, 'its value refused when asked for, said')
+  t.exception(() => kept.value, /value not read: A peer \(type not held: haiccing\/base-package-rns\/lookup-entry\)/, 'its value refused when asked for, said')
   t.alike(wrapped(TYPES, [kept]), other, 'passed on untouched')
   t.exception(() => opened(null, w)[0].value, /value not read: A text \(no types held here\)/, 'no types held: no value read')
   const why = f => { try { f() } catch (err) { return [err.message, err.cause?.message] } }
-  t.alike(why(() => wrapped(TYPES, [{ name: 'A text', type: 'avro/string', value: 5 }])), ['not attached: A text (avro/string)', 'not a value of its type: ., expected string'], 'a value that does not fit: said, with its place')
-  t.alike(why(() => wrapped(TYPES, [{ name: 'A node', type: 'haiccing/base-package-rns/lookup-entry', value: {} }])), ['not attached: A node (haiccing/base-package-rns/lookup-entry)', 'type not held: haiccing/base-package-rns/lookup-entry'], 'a type not held: said')
+  t.is(why(() => wrapped(TYPES, [{ name: 'A text', type: 'avro/string', value: 5 }]))[0], 'not attached: A text (avro/string)', 'a value that cannot be written: fails, naming the attachment, the library\'s reason its cause')
+  t.alike(why(() => wrapped(TYPES, [{ name: 'A peer', type: 'haiccing/base-package-rns/lookup-entry', value: {} }])), ['not attached: A peer (haiccing/base-package-rns/lookup-entry)', 'type not held: haiccing/base-package-rns/lookup-entry'], 'a type not held: said')
   t.alike(why(() => wrapped(null, [{ name: 'A text', type: 'avro/string', value: 'x' }])), ['not attached: A text (avro/string)', 'no types held here'], 'no types held: no value written')
-  t.exception(() => wrapped(TYPES, [{ name: 'A text', type: 'avro/string' }]), /neither a value nor where its value is/, 'neither a value nor a pointer: refused')
-  t.exception(() => wrapped(TYPES, [{ type: 'avro/string', value: 'x' }]), /not an attachment/, 'no name: refused')
-  t.exception(() => wrapped(TYPES, [{ name: 'A text', type: 'string', value: 'x' }]), /its type not a URI: string/, 'a type that is no URI: refused')
-  t.exception(() => wrapped(TYPES, [{ name: 'A text', type: 'avro/string', content: 'CHNhaWQ=', at: 'main/x' }]), /both its content and where its value is/, 'both content and a pointer: refused')
+  t.alike(wrapped(TYPES, [{ name: 'A text', type: 'avro/string', content: 'CHNhaWQ=', at: 'main/x' }]), [{ name: 'A text', type: 'avro/string', content: 'CHNhaWQ=', at: null }], 'its form not checked (we fail on an inability to function, never on a check inside): content given, carried')
   const [held] = opened(TYPES, w.slice(0, 1))
   t.alike([Object.isFrozen(held), wrapped(TYPES, [held])], [true, w.slice(0, 1)], 'a value as handed: frozen; passed on, carried as it came')
   t.alike(wrapped(TYPES, [{ ...held }]), w.slice(0, 1), 'a value of its own made from it: written again, the same bytes')
