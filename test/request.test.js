@@ -3,7 +3,7 @@
 // Its check against the types themselves is the runtime package's
 // (its test/types): a type is a package's, not a module's.
 import test from 'brittle'
-import { asked, filled, understood, noted, measured, returned, isReturned, wrapped, opened, handed, STATUS, NONE } from '../index.js'
+import { needed, asked, filled, understood, noted, measured, returned, isReturned, wrapped, opened, handed, STATUS, NONE } from '../index.js'
 import { primitiveOf } from 'mycelium-avro'
 
 const PROTOCOLS = { crud: { default: 'read', actions: { read: { uris: ['**'] } } }, haicc: { default: 'goto', actions: { goto: { uris: ['**'], command: true } } } }
@@ -61,6 +61,19 @@ test('returned: completed, done or failed, with what is said; its attachments by
 
 // what an mrepo holds, stood in for: AVRO's own types by their URI, no other
 const TYPES = { type: uri => { const t = primitiveOf(uri); if (!t) throw new Error(`type not held: ${uri}`); return t } }
+
+test('needed: the types a value attached needs written and not held, each once; a wrapper, a pointer, a value whose type is held: none', (t) => {
+  const [handedOn] = opened(TYPES, [{ name: 'A peer', type: 'haiccing/base-package-rns/lookup-entry', content: 'AAE=', at: null }])
+  t.alike(needed(TYPES, [
+    { name: 'a', type: 'haiccing/x/note', value: { t: 1 } },
+    { name: 'b', type: 'haiccing/x/note', value: { t: 2 } },
+    { name: 'c', type: 'avro/string', value: 'held' },
+    { name: 'd', type: 'haiccing/x/other', content: 'AA==', at: null },
+    { name: 'e', type: 'haiccing/x/far', at: 'main/x' },
+    handedOn
+  ]), ['haiccing/x/note'], 'the one type a value needs and the mrepo does not hold, once')
+  t.alike([needed(null, [{ name: 'a', type: 'haiccing/x/note', value: 1 }]), needed(TYPES)], [[], []], 'no types held, or nothing attached: none')
+})
 
 test('attachments: a value into the wrapper and back; a pointer kept; a wrapper passed on unchanged; what cannot be written, a type not held: said; its form not checked', (t) => {
   const w = wrapped(TYPES, [{ name: 'A text', type: 'avro/string', value: 'said' }, { name: 'A count', type: 'avro/long', value: 3 }, { name: 'Nothing', type: 'avro/null', value: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', at: 'local/host/request/done' }])

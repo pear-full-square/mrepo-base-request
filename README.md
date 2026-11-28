@@ -54,7 +54,10 @@ setting.
   attached: <name> (<type>)`, its cause why (as the library says it). `opened(types, attachments)`, as action code is handed an answer:
   each wrapper its value; one of a type not held the wrapper as it is,
   its `value` refused when asked for, said. `handed(types, returned)`:
-  what was returned, so. Told apart by their keys, never by content. A
+  what was returned, so. `needed(types, attachments)`: the types the
+  values attached need written and the mrepo does not hold, each once,
+  for the runtime to request of the schema registry first. Told apart by
+  their keys, never by content. A
   script's lines (`runLines`) hand them so when given the types.
 - **A request's identity is its offset** (`lib/record.js`): the
   milliseconds since the epoch when it arrived at the mrepo, a number,
