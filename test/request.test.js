@@ -62,7 +62,7 @@ test('returned: completed, done or failed, with what is said; its attachments by
 // what an mrepo holds, stood in for: AVRO's own types by their URI, no other
 const TYPES = { type: uri => { const t = primitiveOf(uri); if (!t) throw new Error(`type not held: ${uri}`); return t } }
 
-test('attachments: a value into the wrapper and back; a pointer kept; a wrapper passed on unchanged; what does not fit, a type not held: said', (t) => {
+test('attachments: a value into the wrapper and back; a pointer kept; a wrapper passed on unchanged; what cannot be written, a type not held: said; its form not checked', (t) => {
   const w = wrapped(TYPES, [{ name: 'A text', type: 'avro/string', value: 'said' }, { name: 'A count', type: 'avro/long', value: 3 }, { name: 'Nothing', type: 'avro/null', value: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', at: 'local/host/request/done' }])
   t.alike(w, [{ name: 'A text', type: 'avro/string', content: 'CHNhaWQ=', at: null }, { name: 'A count', type: 'avro/long', content: 'Bg==', at: null }, { name: 'Nothing', type: 'avro/null', content: '', at: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', content: null, at: 'local/host/request/done' }], 'a value: the wrapper, its content the bytes by its type, base64; a pointer: where its value is')
   t.alike(opened(TYPES, w), [{ name: 'A text', type: 'avro/string', value: 'said' }, { name: 'A count', type: 'avro/long', value: 3 }, { name: 'Nothing', type: 'avro/null', value: null }, { name: 'The log', type: 'haiccing/base-package-runtime/request', at: 'local/host/request/done' }], 'and back: each its value; a pointer its name, its type, where')
