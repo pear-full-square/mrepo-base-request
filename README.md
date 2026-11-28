@@ -48,9 +48,10 @@ setting.
   the types the mrepo holds. `wrapped(types, attachments)`, as an answer
   is written: a value (`{ name, type, value }`) the wrapper, its content
   the value's bytes by its type, base64; a pointer (`{ name, type, at }`)
-  kept; a wrapper already built passed on as it is; one that does not
-  fit, or of a type not held: `not attached: <name> (<type>)`, its cause
-  why. `opened(types, attachments)`, as action code is handed an answer:
+  kept; a wrapper already built passed on as it is; nothing of its form
+  checked (we fail on an inability to function, never on a check
+  inside); a value that cannot be written, or of a type not held: `not
+  attached: <name> (<type>)`, its cause why (as the library says it). `opened(types, attachments)`, as action code is handed an answer:
   each wrapper its value; one of a type not held the wrapper as it is,
   its `value` refused when asked for, said. `handed(types, returned)`:
   what was returned, so. Told apart by their keys, never by content. A
