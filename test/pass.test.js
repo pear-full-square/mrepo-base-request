@@ -3,7 +3,7 @@ import fs, { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, admit, internal, ensure, AUTHOR, principals, begin, wrong, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, OUTBOX, PENDING, EXECUTE, DONE, TYPES, NONE } from '../index.js'
+import { request, admit, drain, internal, ensure, AUTHOR, principals, begin, wrong, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, OUTBOX, PENDING, EXECUTE, DONE, TYPES, NONE } from '../index.js'
 
 // The types the mrepo holds, as the runtime read them, stood in for: what it is
 // asked noted, a value refused where it carries `odd` (the types themselves
@@ -165,4 +165,24 @@ test('a job\'s request waiting: no folder to collect from; its output queued und
   const [q] = await principals(ctx)
   t.alike([q.waits, isReturned(q.response), q.response.returned.message], [offset, true, 'Read.'], 'addressed to the parent by its reply: added to its branch, beside its principal')
   t.alike(await layer(ctx, PENDING).list(), [], 'out of the queue')
+})
+
+test('the jobs\' outputs drained: each admitted under the offset its job reserved; admit failing, the output and those after it stay queued for the next call', async (t) => {
+  const ctx = await mrepo(t)
+  const output = n => returned(asked('crud/read y', { from: 'local/x', to: 'local/x', reply: '/local/x/execute/1700000000000', origin: 1700000000000 }), 'done', `Read ${n}.`)
+  const offsets = [1795312345680, 1795312345681]
+  // the runtime's ctx.respond, stood in for: queued in memory
+  ctx.responses = offsets.map((o, i) => ({ returned: output(i), key: String(o) }))
+  // the writer failing once, as the first output is admitted
+  const real = ctx.writer
+  let fail = true
+  ctx.writer = { ...real, change: (...a) => { if (fail) { fail = false; throw new Error('the writer failed') } return real.change(...a) } }
+  await t.exception(drain(ctx), /the writer failed/, 'admit failing: the drain fails with it')
+  t.alike(ctx.responses.map(r => r.key), offsets.map(String), 'nothing taken off the queue: both still queued')
+  t.alike(await layer(ctx, PENDING).list(), [], 'nothing in pending')
+  await drain(ctx)
+  t.alike(ctx.responses, [], 'the next call: the queue empty')
+  t.alike(await layer(ctx, PENDING).list(), offsets.map(nameOf), 'each admitted, under the offset its job reserved')
+  const recs = await Promise.all(offsets.map(o => read(ctx, PENDING, nameOf(o))))
+  t.alike(recs.map(r => [r.key, r.value.returned.message]), [[String(offsets[0]), 'Read 0.'], [String(offsets[1]), 'Read 1.']], 'in the order queued, each its key that offset')
 })

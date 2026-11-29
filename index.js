@@ -247,6 +247,21 @@ export async function admit (ctx, request, { origin, name = null, at = null, key
   return { name, queued: true }
 }
 
+// The jobs' outputs admitted: each request returned that the runtime holds
+// queued in memory (ctx.responses, { returned, key }: ctx.respond's, as a
+// job's promise ends; mrepo-base-execute's park), in the order queued,
+// through the handler as the mrepo's own, under the offset its job
+// reserved (key: that offset). An output comes off the queue only once it
+// is admitted: admit failing, that output and those after it stay queued
+// for the next call. The one drain: the runtime's pass calls it.
+export async function drain (ctx) {
+  while (ctx.responses?.length) {
+    const { returned, key } = ctx.responses[0]
+    await admit(ctx, returned, { origin: 'internal', name: nameOf(Number(key)), key })
+    ctx.responses.shift()
+  }
+}
+
 // Whether a request is internal: no record of it in the inbox (the inbox
 // keeps every record it was given; a preloaded request is internal too).
 export async function isInternal (ctx, name) {

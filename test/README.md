@@ -37,6 +37,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - the mrepo's own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits
 - a request waiting for another mrepo's answer: collected from its outbox, by the offset it has there; on the principal's branch, its key that offset
 - a job's request waiting: no folder to collect from; its output queued under its parent by the runtime, added to the branch
+- the jobs' outputs drained: each admitted under the offset its job reserved; admit failing, the output and those after it stay queued for the next call
 
 ## `request.test.js`
 

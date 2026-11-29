@@ -210,7 +210,11 @@ setting.
   mrepo's own, its record's key that offset). A job's (no folder): its
   output queued into pending by the runtime as the job's promise ends
   (`mrepo-base-execute`'s `park`), under the offset it reserved, its key
-  that offset; nothing collected here. Either way, addressed to the
+  that offset; nothing collected here. That queue (`ctx.responses`, in
+  the runtime's memory) is admitted by one function, `drain(ctx)`,
+  beside `admit`, which the runtime's pass calls: an output comes off
+  the queue only once it is admitted; `admit` failing, it and those
+  after it stay queued for the next call. Either way, addressed to the
   parent by its `reply` (`/<uri>/execute/<key>`), it is, at the front of the
   queue, added to that branch as a record of its own. Merged in with its
   principal, it goes to `request/done` and is not sent on. A response
@@ -248,4 +252,4 @@ setting.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, an answer collected), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, an answer collected, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
