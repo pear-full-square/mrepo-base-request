@@ -6,10 +6,10 @@
 // (lib/record.js), one level: the transport's envelope around a request
 // (lib/request.js), self-contained; each hand-over is a new record around
 // the same request.
-//   new records in the inbox      (its head moved since it last looked: the
-//   layer                         records after its pointer) checked (the
-//                                 inbox is the root's validation point):
-//                                 addressed to this repository's inbox; its
+//   new records in the inbox      (the haicc plane's, haicc/inbox: its head
+//   layer                         moved since it last looked: the records
+//                                 after its pointer) checked (the inbox is
+//                                 the root's validation point): its
 //                                 envelope a record and its value a request,
 //                                 as their types say (the mrepo's own,
 //                                 strict); its form understood from
@@ -21,12 +21,12 @@
 //   request/execute empty         the next pending request moved in
 //   a returned request in         (execute returned it) in request/done, then
 //   request/execute               cleared from request/execute; sent back:
-//                                 in the outbox, when it names where its
-//                                 answer goes (reply)
+//                                 in the outbox (haicc/outbox), when it names
+//                                 where its answer goes (reply)
 // A request keeps its name through its moves; a restart finishes a move half
 // done (in both: the old place cleared). The boxes (lib/boxes.js) are layers.
 import { join } from 'bare-path'
-import { post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, drop, completed, offsetOf, queueOf, keyed, streamOf, INBOX, OUTBOX } from './lib/boxes.js'
+import { post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX } from './lib/boxes.js'
 import { record, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
 import { FLAGS, LAYER, NONE, typed, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites } from './lib/flags.js'
 import { layer, AUTHOR, STREAMS, declarationOf } from './lib/layer.js'
@@ -43,7 +43,7 @@ import { asked, filled, understood, unread, noted, measured, returned, isReturne
 import { wrapped, opened, handed, needed } from './lib/attachment.js'
 
 export { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS, wrapped, opened, handed, needed }
-export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, drop, completed, offsetOf, queueOf, keyed, streamOf, nameOf, STREAMS, declarationOf, INBOX, OUTBOX, record, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookAt, HOOKS, TRANSITIONS, words, parse, send, runLines }
+export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, nameOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, record, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookAt, HOOKS, TRANSITIONS, words, parse, send, runLines }
 
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'
@@ -148,13 +148,14 @@ export function check (value, { service, protocols, active }, { state = true, in
   return now()
 }
 
-// A request returned, sent back: in the outbox, a record around it, when
-// it names where its answer goes.
+// A request returned, sent back: in the outbox (haicc/outbox), a record
+// around it, its topic the plane's outbox (/haicc/outbox), when it names
+// where its answer goes.
 async function sendBack (ctx, name, request) {
   if (!request.reply) return
-  await ensure(ctx, 'outbox')
+  await ensure(ctx, OUTBOX_LAYER)
   const rec = record(OUTBOX, request, Number(name))
-  await layer(ctx, 'outbox').put(name, rec, `Output ${name}`)
+  await layer(ctx, OUTBOX_LAYER).put(name, rec, `Output ${name}`)
   // Then its working folder: the record, for a subscriber watching it (git
   // first: the folder follows the record). Written whole, renamed into
   // place; the folder made if missing.
@@ -249,8 +250,8 @@ export async function admit (ctx, request, { origin, name = null, at = null, key
 // Whether a request is internal: no record of it in the inbox (the inbox
 // keeps every record it was given; a preloaded request is internal too).
 export async function isInternal (ctx, name) {
-  if (!(await branches(ctx)).inbox) return true
-  return !(await layer(ctx, 'inbox').has(name))
+  if (!(await branches(ctx))[INBOX_LAYER]) return true
+  return !(await layer(ctx, INBOX_LAYER).has(name))
 }
 
 // An internal request: the mrepo's own, submitted straight to the handler.
@@ -264,15 +265,15 @@ export const internal = (ctx, command, name = nameOf(offsetOf(ctx)), { at = null
 // request/pending/default/.pointer.json), in their natural order.
 export async function arriving (ctx) {
   const b = await branches(ctx)
-  if (!b.inbox) return []
+  if (!b[INBOX_LAYER]) return []
   // catch: no pointer yet: nothing taken in, all of them
   const pointer = b[PENDING] ? await ctx.repo.read(`/${PENDING}/${POINTER}.json`).then(x => JSON.parse(x.toString()).inbox, () => null) : null
   // read as a topic: its records after the pointer, ascending: an
   // XPathResult, iterated; only the folders from the pointer's on are
   // touched. Its layer declares its structure (its config); one that
   // declares none is a folder, no inbox: said.
-  const topic = await query(reading(ctx), ['inbox', pointer === null ? '*' : `*[@offset>${Number(pointer)}]`], { mode: 'logical', ascending: true })
-  if (topic.metadata()?.logical.mode !== 'logical') throw new Error('the inbox is a folder, no topic: its layer declares no structure (inbox/.layer.json, structure: offset-files)')
+  const topic = await query(reading(ctx), [INBOX_LAYER, pointer === null ? '*' : `*[@offset>${Number(pointer)}]`], { mode: 'logical', ascending: true })
+  if (topic.metadata()?.logical.mode !== 'logical') throw new Error(`the inbox is a folder, no topic: its layer declares no structure (${INBOX_LAYER}/.layer.json, structure: offset-files)`)
   return (await topic.all()).map(ref => nameOf(Number(ref.at.match(/@offset=(\d+)\]$/)[1])))
 }
 // The mrepo as a query reads it, outside a request's execution: the
@@ -342,10 +343,12 @@ export async function request (ctx) {
   const mine = `/${ctx.uri ?? ctx.name}/execute/`
   const forMine = r => typeof r?.reply === 'string' && r.reply.startsWith(mine)
 
-  // The waiting principals' answers collected: each child's request
-  // returned, from its outbox folder (the linked mrepo's:
-  // processing.waiting.folder), through the handler into pending, as the
-  // mrepo's own.
+  // The waiting principals' answers collected from a linked mrepo: each
+  // child's request returned, from its outbox folder (the linked mrepo's:
+  // processing.waiting.folder, the folder it waits on), through the handler
+  // into pending, as the mrepo's own. Only a command sent on waits on a
+  // folder; a job's output is queued by the runtime as the job's promise
+  // ends (ctx.respond), no folder.
   const all = await principals(ctx)
   if (ctx.dir) {
     // (queued already: an answer for that request in pending, not yet on
@@ -353,7 +356,7 @@ export async function request (ctx) {
     const queuedNow = []
     for (const n of await pending.list()) { const r = await pending.read(n); if (isReturned(r.value)) queuedNow.push(`${r.value.reply}|${r.key}`) }
     for (const p of all) {
-      if (!p.waits || p.response || queuedNow.includes(`${mine}${p.id}|${p.waits}`)) continue
+      if (!p.waits || p.response || !p.request.processing?.waiting?.folder || queuedNow.includes(`${mine}${p.id}|${p.waits}`)) continue
       const out = outboxOf(join(ctx.dir, p.request.processing.waiting.folder))
       if (!out.has(p.waits)) continue
       const back = out.read(p.waits).value
@@ -366,10 +369,9 @@ export async function request (ctx) {
   // (admit), the pointer moved with it; not while the mrepo is not
   // operational yet (ctx.intake false: its own requests first, placed
   // straight; the records wait in the inbox, none taken ahead of another).
-  const head = (await branches(ctx)).inbox
+  const head = (await branches(ctx))[INBOX_LAYER]
   if (head && head !== ctx.seen.inbox && ctx.intake !== false) {
-    const box = layer(ctx, 'inbox')
-    const here = `/${ctx.uri ?? ctx.name}${INBOX}`
+    const box = layer(ctx, INBOX_LAYER)
     for (const name of await arriving(ctx)) {
       let rec = null
       // catch: a record that does not read is none: refused below
@@ -378,8 +380,8 @@ export async function request (ctx) {
       // around a request is returned as what stands for it (unread)
       const why = wrong(ctx, rec)
       if (why.length) { await refuse(ctx, name, unread({ reply: rec?.value?.reply }), refusal(...why), 'inbox'); continue }
-      // misdelivered: the record's topic
-      if (rec.topic !== here) { await refuse(ctx, name, rec.value, refusal(`misdelivered: for ${rec.topic}, this is ${here}`), 'inbox'); continue }
+      // (its topic not checked: a record's topic is its plane's position,
+      // /haicc/inbox, and internal is trusted: base-docs-avro)
       // returned already: an answer, not something to run; none is taken
       // in from outside (an answer is collected by who waits for it)
       if (isReturned(rec.value)) { await done.put(name, record(`/${DONE}`, rec.value, Number(name)), `Stray response ${name}`); await point(ctx, name); continue }

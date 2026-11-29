@@ -5,6 +5,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 ## `boxes.test.js`
 
 - the setting: the p2p host by default; a repository on native git by mrepo.json
+- the haicc plane's boxes: their layers, their topics, their folders, named once
 - post on p2p-git and on native: a record committed into the inbox layer under its offset; the folder's new records committed; nothing removed
 
 ## `check.test.js`
@@ -35,6 +36,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - its types not held: nothing is taken in
 - the mrepo's own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits
 - a request waiting for another mrepo's answer: collected from its outbox, by the offset it has there; on the principal's branch, its key that offset
+- a job's request waiting: no folder to collect from; its output queued under its parent by the runtime, added to the branch
 
 ## `request.test.js`
 

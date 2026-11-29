@@ -1,9 +1,9 @@
 import test from 'brittle'
-import fs, { mkdtempSync, rmSync } from 'bare-fs'
+import fs, { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, admit, internal, ensure, AUTHOR, principals, begin, wrong, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, PENDING, EXECUTE, DONE, TYPES, NONE } from '../index.js'
+import { request, admit, internal, ensure, AUTHOR, principals, begin, wrong, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, OUTBOX, PENDING, EXECUTE, DONE, TYPES, NONE } from '../index.js'
 
 // The types the mrepo holds, as the runtime read them, stood in for: what it is
 // asked noted, a value refused where it carries `odd` (the types themselves
@@ -32,7 +32,7 @@ const read = (ctx, branch, name) => layer(ctx, branch).read(name)
 
 test('a request from the inbox: checked by its types, understood from its line, queued, begun on its branch; returned: in done, sent back', async (t) => {
   const ctx = await mrepo(t)
-  const o = drop(ctx.dir, ctx.uri, asked('crud/read notes/hello --flags log=debug', from))
+  const o = drop(ctx.dir, asked('crud/read notes/hello --flags log=debug', from))
   await pass(ctx)
   t.alike(ctx.types.asked, [TYPES.record, TYPES.request], 'the record and the request, each checked by the types the mrepo holds')
   const [p] = await principals(ctx)
@@ -51,23 +51,26 @@ test('a request from the inbox: checked by its types, understood from its line, 
   const kept = await read(ctx, DONE, p.id)
   t.alike([kept.topic, kept.offset, kept.value.returned.status], ['/request/done', o, 'done'], 'in done, a record around it, its offset its name')
   const out = outboxOf(ctx.dir).read(o)
-  t.alike([out.topic, out.offset, out.value], ['/outbox', o, done], 'sent back: the same request, in its outbox, under the offset it arrived with')
+  t.alike([out.topic, out.offset, out.value], ['/haicc/outbox', o, done], 'sent back: the same request, in its outbox (its topic the plane\'s outbox), under the offset it arrived with')
+  t.ok(existsSync(join(ctx.dir, 'haicc', 'outbox')), 'its folder: <dir>/haicc/outbox')
   t.alike(await layer(ctx, EXECUTE).list(), [], 'out of execute')
 })
 
 test('refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in', async (t) => {
   const ctx = await mrepo(t)
   const dropped = {
-    odd: drop(ctx.dir, ctx.uri, { odd: true, reply: '/terminal' }),
-    none: drop(ctx.dir, ctx.uri, asked('nope/read x', from)),
-    line: drop(ctx.dir, ctx.uri, asked('crud/read "x', from)),
-    lacks: drop(ctx.dir, ctx.uri, asked('crud/create notes/a', from)),
-    flag: drop(ctx.dir, ctx.uri, asked('crud/read x --flags nope log=loud', from)),
-    quiet: drop(ctx.dir, ctx.uri, asked('nope/read x', { from: 'terminal' })),
-    good: drop(ctx.dir, ctx.uri, asked('help crud/read', from))
+    odd: drop(ctx.dir, { odd: true, reply: '/terminal' }),
+    none: drop(ctx.dir, asked('nope/read x', from)),
+    line: drop(ctx.dir, asked('crud/read "x', from)),
+    lacks: drop(ctx.dir, asked('crud/create notes/a', from)),
+    flag: drop(ctx.dir, asked('crud/read x --flags nope log=loud', from)),
+    quiet: drop(ctx.dir, asked('nope/read x', { from: 'terminal' })),
+    good: drop(ctx.dir, asked('help crud/read', from))
   }
-  // misdelivered: a record for another inbox, in this one's folder
-  const other = drop(ctx.dir, 'local/y', asked('crud/read x', from))
+  // another topic on a record: not checked (internal is trusted): taken in
+  const other = drop(ctx.dir, asked('crud/read x', from))
+  const there = join(ctx.dir, 'haicc', 'inbox', String(other).slice(0, 5), String(other).slice(0, 6), `${other}.json`)
+  writeFileSync(there, JSON.stringify({ ...JSON.parse(readFileSync(there, 'utf8')), topic: '/local/y/inbox' }))
   await pass(ctx)
   const said = async o => { const r = (await read(ctx, DONE, nameOf(o))).value; return [r.returned.status, r.returned.message] }
   t.alike(await said(dropped.odd), ['failed', 'Refused, nothing run.\nnot a request (haiccing/base-package-runtime/request): odd, expected nothing there'], 'not a request by its type: what is wrong, where')
@@ -77,9 +80,9 @@ test('refused at the inbox: returned failed, saying why in words; in done, sent 
   t.alike(await said(dropped.lacks), ['failed', 'Refused, nothing run.\nmissing argument: document'])
   t.alike(await said(dropped.flag), ['failed', 'Not run: its flags.\nno flag: nope (container, feedback, help, layer, log, physical)\nlog=loud: not one of info, verbose, debug'], 'its flags: nothing of it run, each reason a line')
   t.alike((await read(ctx, DONE, nameOf(dropped.flag))).value.processing.log.map(e => [e.level, e.event, e.line]), [['warn', 'request.flag', 'no flag: nope (container, feedback, help, layer, log, physical)'], ['warn', 'request.flag', 'log=loud: not one of info, verbose, debug']], 'and each a warning in its log')
-  t.alike(await said(other), ['failed', 'Refused, nothing run.\nmisdelivered: for /local/y/inbox, this is /local/x/inbox'])
+  t.alike((await layer(ctx, PENDING).read(nameOf(other))).value.command, 'crud/read x', 'its topic not checked (internal is trusted): queued')
   const back = outboxOf(ctx.dir)
-  t.alike([dropped.odd, dropped.none, dropped.line, dropped.lacks, dropped.flag, other].map(o => back.has(o)), [true, true, true, true, true, true], 'each sent back, where it said its answer goes')
+  t.alike([dropped.odd, dropped.none, dropped.line, dropped.lacks, dropped.flag].map(o => back.has(o)), [true, true, true, true, true], 'each sent back, where it said its answer goes')
   t.alike(back.read(dropped.none).value.returned, (await read(ctx, DONE, nameOf(dropped.none))).value.returned, 'the same request as in done')
   t.absent(back.has(dropped.quiet), 'one that names nowhere for its answer: kept in done, not sent')
   t.alike((await said(dropped.quiet))[0], 'failed')
@@ -90,7 +93,7 @@ test('refused at the inbox: returned failed, saying why in words; in done, sent 
 
 test('its types not held: nothing is taken in', async (t) => {
   const ctx = await mrepo(t, { types: { held: [TYPES.record], valid: () => ({ valid: true }) } })
-  const o = drop(ctx.dir, ctx.uri, asked('crud/read x', from))
+  const o = drop(ctx.dir, asked('crud/read x', from))
   await pass(ctx)
   t.alike(wrong(ctx, {}), ['its types are not held here: haiccing/base-package-runtime/request (the mrepo\'s avro layer; nothing is taken in without them)'])
   t.alike((await read(ctx, DONE, nameOf(o))).value.returned, { status: 'failed', message: 'Refused, nothing run.\nits types are not held here: haiccing/base-package-runtime/request (the mrepo\'s avro layer; nothing is taken in without them)', attachments: [] })
@@ -130,7 +133,7 @@ test('a request waiting for another mrepo\'s answer: collected from its outbox, 
   await request(ctx)
   t.alike(await layer(ctx, PENDING).list(), [], 'nothing in its outbox yet: nothing collected')
   const answer = returned(asked('crud/read .', { from: 'local/x', to: 'local/y', reply: `/local/x/execute/${name}`, origin: Number(name) }), 'done', 'Read.')
-  outboxOf(child).put(there, record('/outbox', answer, there))
+  outboxOf(child).put(there, record(OUTBOX, answer, there))
   await request(ctx)
   const [n] = await layer(ctx, PENDING).list()
   t.alike(n, undefined, 'collected and, the principal waiting, added to its branch in the same pass')
@@ -143,4 +146,23 @@ test('a request waiting for another mrepo\'s answer: collected from its outbox, 
   const busy = await principals(ctx)
   t.ok(busy.some(x => x.response), 'the principal with its answer: being processed, the queue waits')
   t.alike(await layer(ctx, PENDING).list(), [stray.name])
+})
+
+test('a job\'s request waiting: no folder to collect from; its output queued under its parent by the runtime, added to the branch', async (t) => {
+  const ctx = await mrepo(t)
+  const { name } = await internal(ctx, 'crud/read y')
+  await request(ctx)
+  // execute's part, stood in for: parked, what it waits for said on it (no folder)
+  const offset = 1795312345679
+  const [p] = await principals(ctx)
+  await begin(ctx, name, { ...p.request, processing: { ...p.request.processing, waiting: { at: '.', folder: null, offset, resume: true } } })
+  await request(ctx)
+  t.alike(await layer(ctx, PENDING).list(), [], 'nothing collected: a job\'s output comes from the runtime, not a folder')
+  // the runtime's part, stood in for (ctx.respond's drain): admitted under the offset parked, its key that offset
+  const output = returned(asked('crud/read y', { from: 'local/x', to: 'local/x', reply: `/local/x/execute/${name}`, origin: Number(name) }), 'done', 'Read.')
+  t.alike(await admit(ctx, output, { origin: 'internal', name: nameOf(offset), key: String(offset) }), { name: nameOf(offset), queued: true }, 'queued in pending, under its own offset')
+  await request(ctx)
+  const [q] = await principals(ctx)
+  t.alike([q.waits, isReturned(q.response), q.response.returned.message], [offset, true, 'Read.'], 'addressed to the parent by its reply: added to its branch, beside its principal')
+  t.alike(await layer(ctx, PENDING).list(), [], 'out of the queue')
 })

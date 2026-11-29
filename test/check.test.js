@@ -3,7 +3,7 @@ import { readdirSync, mkdtempSync, rmSync } from 'bare-fs'
 import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
-import { check, matches, missing, hookOf, parse, words, record, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned } from '../index.js'
+import { check, matches, missing, hookOf, parse, words, record, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -143,7 +143,7 @@ test('a line sent: a request, the mrepo\'s own; its offset given back beside the
   const back = { returned: { status: 'done', message: 'Read.', attachments: [] } }
   const runtime = { uri: 'local/x', submit: async request => { submitted.push(request); return 1764000000123 }, completedBy: async () => back }
   t.alike(await send(runtime, ['crud/create', 'a b', '{"n":1}']), { offset: 1764000000123, request: back }, 'the request returned, and the offset it was given')
-  t.alike([submitted[0].command, submitted[0].from, submitted[0].to, submitted[0].reply], ['crud/create "a b" "{\\"n\\":1}"', 'local/x', 'local/x', '/local/x/outbox'], 'its words written as a line; from and to the mrepo, its answer to its outbox')
+  t.alike([submitted[0].command, submitted[0].from, submitted[0].to, submitted[0].reply], ['crud/create "a b" "{\\"n\\":1}"', 'local/x', 'local/x', '/local/x/haicc/outbox'], 'its words written as a line; from and to the mrepo, its answer to its plane outbox')
   await send(runtime, 'crud/read .')
   t.is(submitted[1].command, 'crud/read .', 'a line: as typed')
   for (const w of [['a'], ['a b', ''], ['it\'s', '"q"', 'back\\slash', 'tab\there']]) t.alike(words(lineOf(w)), w, 'words written as a line read back the same')
@@ -159,12 +159,12 @@ test('a line sent with neither the runtime\'s calls nor its own: dropped into th
       if (outboxOf(dir).has(offset)) continue
       const req = inboxOf(dir).read(offset).value
       if (req.command === 'crud/read quiet') continue
-      outboxOf(dir).put(offset, record('/local/x/outbox', returned(req, 'done', 'Read.'), offset))
+      outboxOf(dir).put(offset, record(OUTBOX, returned(req, 'done', 'Read.'), offset))
     }
   }, 20)
   t.teardown(() => clearInterval(tick))
   const { offset, request } = await send({ dir, uri: 'local/x' }, ['crud/read', '.'], { timeout: 5 })
-  t.alike([typeof offset, request.command, request.from, request.reply, request.returned.status], ['number', 'crud/read .', 'local/x', '/local/x/outbox', 'done'], 'dropped, its offset; the request returned, read from the outbox folder')
+  t.alike([typeof offset, request.command, request.from, request.reply, request.returned.status], ['number', 'crud/read .', 'local/x', '/local/x/haicc/outbox', 'done'], 'dropped, its offset; the request returned, read from the outbox folder')
   await t.exception(send({ dir, uri: 'local/x' }, 'crud/read quiet', { timeout: 0.3 }), /no response in 0.3 s: crud\/read quiet/, 'none in time: said')
 })
 
@@ -293,9 +293,9 @@ test('the log: three levels of detail, info without asking; an error and a warni
 
 test('a record: the transport envelope around what it carries; a continuation', (t) => {
   const request = { command: 'rest/get .' }
-  const rec = record('/host/inbox', request, 1795312345678)
+  const rec = record(INBOX, request, 1795312345678)
   t.alike(Object.keys(rec), ['topic', 'key', 'offset', 'timestamp', 'headers', 'value'], 'as its type has it, and its value')
-  t.alike([rec.topic, rec.key, rec.offset, rec.headers, rec.value], ['/host/inbox', null, 1795312345678, {}, request], 'the offset: a number, the milliseconds when it arrived; one level, the request inside')
+  t.alike([rec.topic, rec.key, rec.offset, rec.headers, rec.value], ['/haicc/inbox', null, 1795312345678, {}, request], 'the offset: a number, the milliseconds when it arrived; one level, the request inside')
   t.is(new Date(rec.timestamp).toISOString(), rec.timestamp, 'when it was made: a time as JSON holds one')
   t.is(record('/x', 1).offset, null, 'not arrived yet: none')
   t.is(record('/host/request/pending/default', request, 1795400000000, '1795312345678').key, '1795312345678', 'from elsewhere: its own offset here, the other\'s its key')
