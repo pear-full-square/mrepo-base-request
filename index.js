@@ -15,22 +15,27 @@
 //                                 strict); its form understood from
 //                                 its line; its URI canonical, its protocol
 //                                 and action offered there; then queued, in
-//                                 request/pending/default; else refused: the
-//                                 request returned failed, saying why, in
-//                                 request/done, and sent back
-//   request/execute empty         the next pending request moved in
+//                                 request/pending/default, given its number;
+//                                 else refused: the request returned failed,
+//                                 saying why, in request/done, and sent back.
+//                                 A completed request whose parent is here:
+//                                 that parent's continuation, queued
+//   request/execute empty         the next pending request moved in, on its
+//                                 own branch (by its number); a continuation
+//                                 added to its parent's branch
 //   a returned request in         (execute returned it) in request/done, then
 //   request/execute               cleared from request/execute; sent back:
 //                                 in the outbox (haicc/outbox), when it names
-//                                 where its answer goes (reply)
+//                                 where its answer goes (reply); a
+//                                 continuation kept in done
 // A request keeps its name through its moves; a restart finishes a move half
 // done (in both: the old place cleared). The boxes (lib/boxes.js) are layers.
-import { join } from 'bare-path'
 import { post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX } from './lib/boxes.js'
 import { record, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
 import { FLAGS, LAYER, NONE, typed, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites } from './lib/flags.js'
 import { layer, AUTHOR, STREAMS, declarationOf } from './lib/layer.js'
 import { nameOf } from 'mycelium-container-document'
+import { json } from 'mycelium-value'
 import { query } from 'mrepo-base-xpath'
 import { viewOf, gitdirOf, setting, isWork, SETTING, MREPOS, SCRIPTS } from './lib/view.js'
 import { relative, from, within, slashed, unslashed, segmented, joined, positionOf } from 'mycelium-uri'
@@ -205,21 +210,38 @@ async function refuse (ctx, name, request, message, origin, label = 'Refused') {
 // No mark on the request: internal is having no record in the inbox, which
 // keeps its history (isInternal).
 // Its name: its offset (13 digits): the one it arrived with at the inbox;
-// the mrepo's own, given here by the mrepo's clock.
+// the mrepo's own, given here by the mrepo's clock. Its name throughout.
+// Queued, it is given its number (NEXT): the one the placeholder names,
+// the placeholder renamed to the next in the same commit. A request
+// refused takes no number.
 // From the inbox, the pointer moves with it (POINTER): in the commit that
 // queues it; after the one that keeps it in done when it is not queued.
-// key: an answer collected for a request waiting here: the offset it had
-// where it was answered, its record's key.
+// A completed request with a parent here (a subrequest's answer, back
+// through the inbox; a job's output): that parent's continuation, queued
+// for its branch, not understood, checked or numbered: it keeps its
+// child's number. key: a job's output's, the offset its job reserved.
 // -> { name, queued } or { name, refused: the message } (unrun: its flags)
 export const POINTER = '.pointer'
 const point = (ctx, name) => layer(ctx, PENDING).put(POINTER, { inbox: name }, `Inbox taken in to ${name}`)
+// The number the next request admitted is given: kept by name, an empty
+// placeholder file in request/pending/default, .next-<number>, read by its
+// name (one listing; none there yet, a fresh mrepo: 1). The runtime's own,
+// never in a package.
+export const NEXT = '.next-'
+// -> { number, placed: whether its placeholder is there }
+async function placeholder (ctx) {
+  for (const [p] of await ctx.repo.select(`/${PENDING}/*`)) {
+    const n = p.slice(p.lastIndexOf('/') + 1)
+    if (n.startsWith(NEXT) && /^\d+$/.test(n.slice(NEXT.length))) return { number: Number(n.slice(NEXT.length)), placed: true }
+  }
+  return { number: 1, placed: false }
+}
+export const numberOf = async ctx => (await placeholder(ctx)).number
 export async function admit (ctx, request, { origin, name = null, at = null, key = null }) {
   name ??= nameOf(offsetOf(ctx))
   const taken = origin === 'inbox' ? { [POINTER]: { inbox: name } } : {}
-  // an answer collected by the mrepo itself (a request returned, for one
-  // waiting here): not a request to understand or check; queued
-  if (origin === 'internal' && isReturned(request)) {
-    await layer(ctx, PENDING).put(name, record(`/${PENDING}`, request, Number(name), key), `Response ${name}`)
+  if (isReturned(request)) {
+    await layer(ctx, PENDING).put(name, record(`/${PENDING}`, request, Number(name), key), `Continuation ${name}: for ${request.parent?.number}`, taken)
     return { name, queued: true }
   }
   // (what is wrong with the request itself is said as it is; anything else
@@ -243,15 +265,24 @@ export async function admit (ctx, request, { origin, name = null, at = null, key
     return { name, refused: message }
   }
   const { protocol, action, uri } = request.form
-  await layer(ctx, PENDING).put(name, record(`/${PENDING}`, request, Number(name)), `${origin === 'internal' ? 'Internal' : 'Request'} ${name}: ${protocol} ${action} ${joined(uri)}`, taken)
-  return { name, queued: true }
+  // its number, and the placeholder renamed to the next, in the commit
+  // that queues it (with the pointer, from the inbox)
+  const { number, placed } = await placeholder(ctx)
+  const pending = layer(ctx, PENDING)
+  const c = await ctx.writer.change(PENDING)
+  await c.put(await pending.within(name), json.encode(record(`/${PENDING}`, { ...request, number }, Number(name))))
+  for (const [n, v] of Object.entries(taken)) await c.put(`/${n}.json`, json.encode(v))
+  if (placed) c.remove(`/${NEXT}${number}`)
+  await c.put(`/${NEXT}${number + 1}`, Buffer.alloc(0))
+  await c.commit(`${origin === 'internal' ? 'Internal' : 'Request'} ${name} (${number}): ${protocol} ${action} ${joined(uri)}`, { author: AUTHOR })
+  return { name, queued: true, number }
 }
 
 // The jobs' outputs admitted: each request returned that the runtime holds
 // queued in memory (ctx.responses, { returned, key }: ctx.respond's, as a
 // job's promise ends; mrepo-base-execute's park), in the order queued,
-// through the handler as the mrepo's own, under the offset its job
-// reserved (key: that offset). An output comes off the queue only once it
+// through the handler as the mrepo's own, its parent's continuation, under
+// the offset its job reserved (key: that offset). An output comes off the queue only once it
 // is admitted: admit failing, that output and those after it stay queued
 // for the next call. The one drain: the runtime's pass calls it.
 export async function drain (ctx) {
@@ -302,46 +333,53 @@ const reading = ctx => ({
   step: (event, data, fn) => fn()
 })
 
-// A request's own branch of request/execute: execute/<key>/request/execute.
-// The request is processed there, never in request/execute itself, and the
-// branch only ever adds: its principal, what it waits for, a child's
-// answer, its completion; then it is merged into request/execute and
-// removed (no history kept in the execute branches: request/done has it).
-export const requestBranch = id => `execute/${id}/${EXECUTE}`
+// A request's own branch of request/execute, by its number:
+// execute/<number>/request/execute. The request is processed there, never
+// in request/execute itself, and the branch only ever adds: its principal,
+// what it waits for, its continuation, its completion; then it is merged
+// into request/execute and removed (no history kept in the execute
+// branches: request/done has it). A record on it is under its name.
+export const requestBranch = number => `execute/${number}/${EXECUTE}`
 
-// The request branches here, each with its principal (the request the branch
-// is named after): { id, branch, request, waits (the offset, at the child,
-// of the request it was sent on as: processing.waiting.offset), response
-// (the child's request returned, once added: the branch's other record,
-// under the offset it was given here, its key the child's) }.
-// A branch not being processed has a waiting principal: waits, no response.
+// Whether a request is a continuation for the parent of that number here:
+// completed, its parent this mrepo's (its unique URI, its name where it has
+// none) and that number.
+const hereOf = ctx => ctx.uri ?? ctx.name
+export const continues = (ctx, r, number) => isReturned(r) && r.parent?.mrepo === hereOf(ctx) && (number === undefined || r.parent.number === number)
+
+// The request branches here, each with its principal (the request whose
+// number names the branch): { number, name, branch, request, waiting
+// (processing.waiting: { resume }, null when it waits for none), response
+// (its continuation, once added: the branch's completed record whose
+// parent is this principal, by parent.number) }.
+// A branch not being processed has a waiting principal: waiting, no response.
 export async function principals (ctx) {
   const out = []
   for (const [b] of await ctx.backend.listBranches()) {
-    const id = b.match(/^execute\/([^/]+)\/request\/execute$/)?.[1]
+    const id = b.match(/^execute\/(\d+)\/request\/execute$/)?.[1]
     if (!id) continue
-    const read = n => ctx.repo.read(`/${b}/${n}.json`).then(x => JSON.parse(x.toString()), () => null)
-    const request = (await read(id))?.value
-    if (!request) continue
-    const waits = request.processing?.waiting?.offset ?? null
+    const number = Number(id)
+    let principal = null
     let response = null
-    if (waits !== null) {
-      for (const [path, n] of await ctx.repo.select(`/${b}/*`)) {
-        const other = n.type === 'blob' && path.endsWith('.json') ? path.slice(path.lastIndexOf('/') + 1, -'.json'.length) : null
-        if (!other || other === id || other.startsWith('.')) continue
-        const back = await read(other)
-        if (back?.key === String(waits) && isReturned(back.value)) response = back.value
-      }
+    for (const [path, n] of await ctx.repo.select(`/${b}/*`)) {
+      const name = n.type === 'blob' && path.endsWith('.json') ? path.slice(path.lastIndexOf('/') + 1, -'.json'.length) : null
+      if (!name || name.startsWith('.')) continue
+      const rec = await ctx.repo.read(`/${b}/${name}.json`).then(x => JSON.parse(x.toString()), () => null)
+      if (continues(ctx, rec?.value, number)) response = rec.value
+      else if (rec?.value?.number === number) principal = { name, request: rec.value }
     }
-    out.push({ id, branch: b, request, waits, response })
+    if (!principal) continue
+    const waiting = principal.request.processing?.waiting ?? null
+    out.push({ number, name: principal.name, branch: b, request: principal.request, waiting, response: waiting ? response : null })
   }
   return out
 }
 
-// A request begun: its branch made from request/execute, its principal added.
+// A request begun: its branch made from request/execute, by its number,
+// its principal added, under its name.
 export async function begin (ctx, name, request) {
-  const branch = requestBranch(name)
-  if (!(await branches(ctx))[branch]) await ctx.writer.createExecution(EXECUTE, name)
+  const branch = requestBranch(request.number)
+  if (!(await branches(ctx))[branch]) await ctx.writer.createExecution(EXECUTE, String(request.number))
   const c = await ctx.writer.change(branch)
   await c.put(`/${name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, request, Number(name))) + '\n'))
   await c.commit(`Execute ${name}`, { author: AUTHOR })
@@ -352,32 +390,6 @@ export async function request (ctx) {
   const pending = layer(ctx, PENDING)
   const execute = layer(ctx, EXECUTE)
   const done = layer(ctx, DONE)
-  // where an answer to a request waiting here is addressed (its reply):
-  // that request's own branch, by this mrepo's unique URI (its name where
-  // it has none)
-  const mine = `/${ctx.uri ?? ctx.name}/execute/`
-  const forMine = r => typeof r?.reply === 'string' && r.reply.startsWith(mine)
-
-  // The waiting principals' answers collected from a linked mrepo: each
-  // child's request returned, from its outbox folder (the linked mrepo's:
-  // processing.waiting.folder, the folder it waits on), through the handler
-  // into pending, as the mrepo's own. Only a command sent on waits on a
-  // folder; a job's output is queued by the runtime as the job's promise
-  // ends (ctx.respond), no folder.
-  const all = await principals(ctx)
-  if (ctx.dir) {
-    // (queued already: an answer for that request in pending, not yet on
-    // its branch)
-    const queuedNow = []
-    for (const n of await pending.list()) { const r = await pending.read(n); if (isReturned(r.value)) queuedNow.push(`${r.value.reply}|${r.key}`) }
-    for (const p of all) {
-      if (!p.waits || p.response || !p.request.processing?.waiting?.folder || queuedNow.includes(`${mine}${p.id}|${p.waits}`)) continue
-      const out = outboxOf(join(ctx.dir, p.request.processing.waiting.folder))
-      if (!out.has(p.waits)) continue
-      const back = out.read(p.waits).value
-      if (isReturned(back)) await admit(ctx, back, { origin: 'internal', key: String(p.waits) })
-    }
-  }
 
   // The inbox taken in, when its head has moved, first come, first served:
   // each record after the pointer, in its natural order, through the handler
@@ -397,9 +409,11 @@ export async function request (ctx) {
       if (why.length) { await refuse(ctx, name, unread({ reply: rec?.value?.reply }), refusal(...why), 'inbox'); continue }
       // (its topic not checked: a record's topic is its plane's position,
       // /haicc/inbox, and internal is trusted: base-docs-avro)
-      // returned already: an answer, not something to run; none is taken
-      // in from outside (an answer is collected by who waits for it)
-      if (isReturned(rec.value)) { await done.put(name, record(`/${DONE}`, rec.value, Number(name)), `Stray response ${name}`); await point(ctx, name); continue }
+      // returned already: not something to run. A subrequest's answer for
+      // a parent here (pushed on this inbox by the runtime, from the linked
+      // mrepo's outbox): admitted as that parent's continuation, queued for
+      // its branch; any other, a stray, kept in done
+      if (isReturned(rec.value) && !continues(ctx, rec.value)) { await done.put(name, record(`/${DONE}`, rec.value, Number(name)), `Stray response ${name}`); await point(ctx, name); continue }
       await admit(ctx, rec.value, { origin: 'inbox', name })
     }
     ctx.seen.inbox = head
@@ -411,9 +425,9 @@ export async function request (ctx) {
     if (!isReturned(rec.value)) continue
     await done.put(name, record(`/${DONE}`, rec.value, Number(name), rec.key ?? null), `Done ${name}`)
     await execute.remove(name, `Done ${name}: out of execute`)
-    // a child's answer, merged in with its principal: kept in done, not
-    // sent on (it arrived where it was addressed: a request's branch here)
-    if (!forMine(rec.value)) await sendBack(ctx, name, rec.value)
+    // a continuation, merged in with its parent: kept in done, not sent
+    // back (it came back to its parent here)
+    if (!continues(ctx, rec.value)) await sendBack(ctx, name, rec.value)
   }
 
   // The next pending request begun on its own branch (a move half done
@@ -423,28 +437,28 @@ export async function request (ctx) {
   // request/execute.
   const now = await principals(ctx)
   const queued = await pending.arrived()
-  for (const name of queued.filter(n => now.some(p => p.id === n))) await pending.remove(name, `${name}: on its branch`)
-  const busy = now.some(p => !p.waits || p.response) || (await execute.list()).length > 0
-  const next = queued.find(n => !now.some(p => p.id === n))
+  for (const name of queued.filter(n => now.some(p => p.name === n))) await pending.remove(name, `${name}: on its branch`)
+  const busy = now.some(p => !p.waiting || p.response) || (await execute.list()).length > 0
+  const next = queued.find(n => !now.some(p => p.name === n))
   if (!busy && next) {
     const rec = await pending.read(next)
-    // An answer to a principal waiting here (addressed to that request's
-    // branch, /<mrepo>/execute/<key>): not begun as a request: added to
-    // that branch, a record of its own beside the principal; the execute
-    // protocol then returns the principal with it.
-    const id = isReturned(rec.value) && forMine(rec.value) ? rec.value.reply.slice(mine.length) : null
-    if (id !== null) {
-      const p = now.find(x => x.id === id)
-      if (p && rec.key === String(p.waits)) {
-        // (under the offset it was given here: one name through this mrepo)
+    // A continuation (a completed request whose parent is here): not begun
+    // as a request: added to its parent's branch, by parent.number, a
+    // record of its own beside the principal; the execute protocol then
+    // takes the parent up with it. A second, or one whose parent no longer
+    // waits: a stray, kept in done.
+    if (continues(ctx, rec.value)) {
+      const number = rec.value.parent.number
+      const p = now.find(x => x.number === number)
+      if (p?.waiting && !p.response) {
+        // (under the name it was given here: one name through this mrepo)
         const c = await ctx.writer.change(p.branch)
         await c.put(`/${next}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, rec.value, Number(next), rec.key)) + '\n'))
-        await c.commit(`${id}: the response of ${rec.key}`, { author: AUTHOR })
+        await c.commit(`${number}: its continuation, ${next}`, { author: AUTHOR })
       } else {
-        // nobody waits for it here: kept, in done
         await done.put(next, record(`/${DONE}`, rec.value, Number(next), rec.key ?? null), `Stray response ${next}`)
       }
-      await pending.remove(next, `${next}: a response${p ? ` for ${id}` : ''}`)
+      await pending.remove(next, `${next}: a continuation${p ? ` for ${number}` : ''}`)
       return
     }
     await begin(ctx, next, rec.value)

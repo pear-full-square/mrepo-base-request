@@ -7,12 +7,12 @@ import { needed, asked, filled, understood, noted, measured, returned, isReturne
 import { primitiveOf } from 'mycelium-avro'
 
 const PROTOCOLS = { crud: { default: 'read', actions: { read: { uris: ['**'] } } }, haicc: { default: 'goto', actions: { goto: { uris: ['**'], command: true } } } }
-const EMPTY = { log: [], metrics: null, changed: [], waiting: null, sent: null, continuation: null }
+const EMPTY = { log: [], metrics: null, changed: [], waiting: null, continuation: null }
 
 test('asked: a request as it arrives, the line as typed, who asked and where its answer goes its own', (t) => {
   const r = asked('crud/read swarms', { from: 'terminal', to: 'local/host', reply: '/haicc/terminal' })
-  t.alike(r, { command: 'crud/read swarms', from: 'terminal', to: 'local/host', reply: '/haicc/terminal', origin: null, form: null, processing: EMPTY, returned: null }, 'every field there: none until known')
-  t.alike(asked('crud/read .'), { command: 'crud/read .', from: null, to: null, reply: null, origin: null, form: null, processing: EMPTY, returned: null }, 'the line alone')
+  t.alike(r, { command: 'crud/read swarms', from: 'terminal', to: 'local/host', reply: '/haicc/terminal', number: null, parent: null, sent: null, form: null, processing: EMPTY, returned: null }, 'every field there: none until known')
+  t.alike(asked('crud/read .'), { command: 'crud/read .', from: null, to: null, reply: null, number: null, parent: null, sent: null, form: null, processing: EMPTY, returned: null }, 'the line alone')
   t.absent(isReturned(r), 'not completed')
   t.exception(() => asked(''), /not a command/, 'no line: said')
   t.exception(() => asked(['crud/read', '.']), /not a command/, 'a list of words: not a line')
@@ -31,7 +31,7 @@ test('understood: its form from its line, read by the one parser, where the writ
 
 test('filled: a request whose form came filled in, no line', (t) => {
   const r = filled({ protocol: 'crud', action: 'read', uri: ['main', '.'], args: [1, 'two'], flags: { help: true } }, { from: 'local/host' })
-  t.alike(r, { command: null, from: 'local/host', to: null, reply: null, origin: null, form: { protocol: 'crud', action: 'read', uri: ['main', '.'], args: ['1', 'two'], flags: { ...NONE, help: true } }, processing: EMPTY, returned: null }, 'its arguments texts, its flags the record, a field a flag')
+  t.alike(r, { command: null, from: 'local/host', to: null, reply: null, number: null, parent: null, sent: null, form: { protocol: 'crud', action: 'read', uri: ['main', '.'], args: ['1', 'two'], flags: { ...NONE, help: true } }, processing: EMPTY, returned: null }, 'its arguments texts, its flags the record, a field a flag')
   t.exception(() => filled({ protocol: 'crud' }), /not a form/, 'not a form: said')
 })
 

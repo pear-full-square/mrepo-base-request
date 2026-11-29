@@ -36,8 +36,11 @@ setting.
   named here by their URIs (`TYPES`).
 - **A request is self-contained** (`lib/request.js`): its `command`, the
   line as typed; who asked and where its answer goes its own (`from`,
-  `to`, `reply`, `origin`), whatever carries it; its `form`, the command
-  as understood; its `processing` (log, metrics, what it waits for);
+  `to`, `reply`), whatever carries it; its `number`, given as it is
+  admitted; its `parent` (`{ mrepo, number }`), for a subrequest; its
+  `sent`, where the subrequest it sent went (`{ at, mrepo, folder,
+  offset }`); its `form`, the command as understood; its `processing`
+  (log, metrics, whether it waits and how it continues);
   what is `returned`: `done` or `failed`, and a message, natural
   language, the outcome first, a fact a line. A function a step, each
   giving a new request: `asked`, `filled`, `understood`, `noted`,
@@ -60,12 +63,27 @@ setting.
   for the runtime to request of the schema registry first. Told apart by
   their keys, never by content. A
   script's lines (`runLines`) hand them so when given the types.
-- **A request's identity is its offset** (`lib/record.js`): the
+- **A request's name is its offset** (`lib/record.js`): the
   milliseconds since the epoch when it arrived at the mrepo, a number,
   never two the same there: on every record around it (`offset`), and
-  its name in every layer, 13 digits (`nameOf`). One mrepo's: a request
-  from another (a child's answer) gets its own here, on its record, the
-  other's kept as the record's `key`.
+  its name in every layer, 13 digits (`nameOf`); its identity
+  throughout, `{ mrepo, layer, offset }` (the mrepo it went to, the
+  plane's inbox it went into, the offset given there). One mrepo's: a
+  request from another (a subrequest's answer, pushed on this inbox)
+  gets its own here, on its record.
+- **A request's number** (`admit`, `numberOf`, `NEXT`): given as it is
+  admitted into pending, never two the same in the mrepo; it names the
+  request's execution branch and is the parent id a subrequest carries.
+  Kept by name (the human: "no need to scan ... if you put a placeholder
+  file in pending with the last or next number you can resolve it with
+  one read"; "not a document with the number within. A placeholder file
+  with encoded filename"): an empty file in `request/pending/default`,
+  `.next-<number>`, the next number; read by its name, one listing;
+  renamed to the next in the commit that queues the request (as the
+  pointer is written with it); none there yet (a fresh mrepo), the first
+  is 1, the placeholder made with the first admission. No scan, no
+  counter in memory: after a restart the numbers go on from it. A
+  request refused takes none; a continuation keeps its child's.
 - **The drop method** (`lib/boxes.js`): `drop(dir, request)`, the one
   way anyone drops a request into an mrepo's inbox: its offset given
   under the inbox folder's lock (a streaming folder,
@@ -199,27 +217,32 @@ setting.
   `ctx.intake === false`: the inbox not taken in yet.
 - **A request begins on its own branch** (`begin`, `principals`,
   `requestBranch`): from pending straight onto
-  `execute/<offset>/request/execute`, its principal; never into
-  `request/execute` itself, which only receives returned requests by
-  merge, on their way to done. One at a time: the next begins when no
-  branch is being processed.
-- **Waiting principals**: a branch not being processed has one, which says
-  what it waits for (`processing.waiting`: the offset; a command sent on,
-  the folder of the mrepo it waits on). A command sent on: the child's
-  answer is collected from that mrepo's outbox folder into pending (the
-  mrepo's own, its record's key that offset). A job's (no folder): its
+  `execute/<number>/request/execute`, its principal, under its name;
+  never into `request/execute` itself, which only receives returned
+  requests by merge, on their way to done. One at a time: the next
+  begins when no branch is being processed.
+- **Waiting principals and their continuations** (`principals`,
+  `continues`): a branch not being processed has one, which waits
+  (`processing.waiting`, `{ resume }`). Its subrequest's answer comes
+  back as its continuation: a completed request whose `parent` is this
+  mrepo and the principal's number. A command sent on: the child's
+  completed request is picked up from the linked mrepo's outbox and
+  pushed on this mrepo's inbox by the runtime (`mrepo-base-runtime`, the
+  way back); the intake admits it as its parent's continuation, queued,
+  the pointer moved with it, not checked, not numbered. A job's: its
   output queued into pending by the runtime as the job's promise ends
   (`mrepo-base-execute`'s `park`), under the offset it reserved, its key
-  that offset; nothing collected here. That queue (`ctx.responses`, in
-  the runtime's memory) is admitted by one function, `drain(ctx)`,
-  beside `admit`, which the runtime's pass calls: an output comes off
-  the queue only once it is admitted; `admit` failing, it and those
-  after it stay queued for the next call. Either way, addressed to the
-  parent by its `reply` (`/<uri>/execute/<key>`), it is, at the front of the
-  queue, added to that branch as a record of its own. Merged in with its
-  principal, it goes to `request/done` and is not sent on. A response
-  nobody waits for goes to `request/done`. `settled()` counts any request
-  branch as not done.
+  that offset. That queue (`ctx.responses`, in the runtime's memory) is
+  admitted by one function, `drain(ctx)`, beside `admit`, which the
+  runtime's pass calls: an output comes off the queue only once it is
+  admitted; `admit` failing, it and those after it stay queued for the
+  next call. Either way, at the front of the queue, it is added to its
+  parent's branch, found by `parent.number`, as a record of its own;
+  `principals` finds it there by `parent.number`. Merged in with its
+  parent, it goes to `request/done` and is not sent back. A second, or
+  one whose parent no longer waits, goes to `request/done`, a stray; so
+  does a completed request at the inbox whose parent is not here.
+  `settled()` counts any request branch as not done.
 - **What is missing is said** (`missing(cfg, uri, args)`): an action's
   config names what it needs, a target (`target`: the URI as written, its
   last segment, is not `.`, the mrepo itself) and its arguments (`args`, by name, `?` optional). One not
@@ -252,4 +275,4 @@ setting.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, an answer collected, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
