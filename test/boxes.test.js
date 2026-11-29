@@ -1,9 +1,9 @@
 import test from 'brittle'
-import fs, { mkdtempSync, rmSync, writeFileSync } from 'bare-fs'
+import fs, { mkdtempSync, rmSync, writeFileSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, nativeBackend, openRepo, writer } from 'mycelium-git'
-import { post, inboxFolder, layer, record, setting, gitdirOf, isWork, arriving, drop, nameOf, AUTHOR } from '../index.js'
+import { post, inboxFolder, inboxOf, outboxOf, hasInbox, layer, record, setting, gitdirOf, isWork, arriving, drop, nameOf, AUTHOR, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, STREAMS } from '../index.js'
 
 async function ctxOn (work, backend) {
   await backend.init()
@@ -22,37 +22,51 @@ test('the setting: the p2p host by default; a repository on native git by mrepo.
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
+test('the haicc plane\'s boxes: their layers, their topics, their folders, named once', (t) => {
+  t.alike([PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX], ['haicc', 'haicc/inbox', 'haicc/outbox', '/haicc/inbox', '/haicc/outbox'])
+  t.ok(STREAMS.includes(INBOX_LAYER) && STREAMS.includes(OUTBOX_LAYER), 'the boxes are streaming layers (STREAMS, written out in lib/layer.js)')
+  const dir = mkdtempSync(join(tmpdir(), 'boxes-'))
+  try {
+    t.is(inboxOf(dir).folder, join(dir, 'haicc', 'inbox'), 'the inbox folder: <dir>/haicc/inbox')
+    t.is(outboxOf(dir).folder, join(dir, 'haicc', 'outbox'), 'the outbox folder: <dir>/haicc/outbox')
+    t.absent(hasInbox(dir), 'no inbox folder yet')
+    drop(dir, { a: 1 })
+    t.ok(hasInbox(dir) && existsSync(join(dir, 'haicc', 'inbox')), 'dropped: the folder made, the path made if missing')
+    t.absent(existsSync(join(dir, 'inbox')), 'nothing at the top')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 for (const engine of ['p2p-git', 'native']) {
   test(`post on ${engine}: a record committed into the inbox layer under its offset; the folder's new records committed; nothing removed`, async (t) => {
     const work = mkdtempSync(join(tmpdir(), 'post-'))
     try {
       const gitdir = join(work, 'mrepos', 'host', '.git')
       const ctx = await ctxOn(work, engine === 'native' ? nativeBackend(gitdir) : p2pgitBackend(gitdir, { fs }))
-      const box = () => layer(ctx, 'inbox')
+      const box = () => layer(ctx, INBOX_LAYER)
       const a = 1795312345678
-      t.alike(await post(ctx, record('/inbox', { a: 1 }, a)), [nameOf(a)], 'a record, its commit added, its name its offset')
+      t.alike(await post(ctx, record(INBOX, { a: 1 }, a)), [nameOf(a)], 'a record, its commit added, its name its offset')
       t.alike(await box().list(), ['1795312345678'])
       t.alike((await box().read(nameOf(a))).value, { a: 1 })
-      t.ok(await ctx.repo.find('/inbox/17953/179531/1795312345678.json'), 'a streaming layer: in its buckets')
-      t.alike(await post(ctx, record('/inbox', { a: 1 }, a)), [], 'the same offset again: nothing')
-      const [given] = await post(ctx, record('/inbox', { n: 0 }))
+      t.ok(await ctx.repo.find('/haicc/inbox/17953/179531/1795312345678.json'), 'a streaming layer: in its buckets')
+      t.alike(await post(ctx, record(INBOX, { a: 1 }, a)), [], 'the same offset again: nothing')
+      const [given] = await post(ctx, record(INBOX, { n: 0 }))
       t.is((await box().read(given)).offset, Number(given), 'a record with no offset: given one, stamped on it')
       // dropped as everyone drops a record: its offset given as it arrives
-      const f = drop(join(work, 'mrepos', 'host'), 'host', { b: 2 })
-      const g = drop(join(work, 'mrepos', 'host'), 'host', { c: 3 })
+      const f = drop(join(work, 'mrepos', 'host'), { b: 2 })
+      const g = drop(join(work, 'mrepos', 'host'), { c: 3 })
       t.ok(g > f && f > Number(given), 'offsets only grow, the order they arrived')
       const dropped = inboxFolder(work).read(f)
-      t.alike([dropped.topic, dropped.key, dropped.offset, dropped.value], ['/host/inbox', null, f, { b: 2 }], 'a record around what was dropped, its offset on it')
+      t.alike([dropped.topic, dropped.key, dropped.offset, dropped.value], ['/haicc/inbox', null, f, { b: 2 }], 'a record around what was dropped, its topic the plane\'s inbox, its offset on it')
       t.alike(await post(ctx), [nameOf(f), nameOf(g)], 'the folder\'s new records, one commit')
       t.alike(await post(ctx), [], 'nothing new: nothing')
       t.alike(await box().list(), [nameOf(a), given, nameOf(f), nameOf(g)])
       t.alike(inboxFolder(work).list({ ascending: true }), [f, g], 'the folder kept (housekeeping later)')
       // made by the runtime: declared as it is made, its structure in its config
-      t.alike(JSON.parse((await ctx.repo.read('/inbox/.layer.json')).toString()).structure, { type: 'offset-files', levels: [5, 6], batch: 50 }, 'the inbox, made when first needed: its structure declared in its config')
+      t.alike(JSON.parse((await ctx.repo.read('/haicc/inbox/.layer.json')).toString()).structure, { type: 'offset-files', levels: [5, 6], batch: 50 }, 'the inbox, made when first needed: its structure declared in its config')
       t.alike(await arriving(ctx), [nameOf(a), given, nameOf(f), nameOf(g)], 'none taken in yet: first come, first served; read as a topic, ascending')
       // explicit, always: a layer that declares no structure is a folder, whatever its name
-      await ctx.writer.createLayer('outbox', 'Create outbox', { author: AUTHOR })
-      t.is(await layer(ctx, 'outbox').streaming(), false, 'a box made without a config: a folder, not a stream; no default by its name')
+      await ctx.writer.createLayer(OUTBOX_LAYER, `Create ${OUTBOX_LAYER}`, { author: AUTHOR })
+      t.is(await layer(ctx, OUTBOX_LAYER).streaming(), false, 'a box made without a config: a folder, not a stream; no default by its name')
       t.alike(await box().list({ after: given }), [nameOf(f), nameOf(g)], 'past a pointer')
       t.is(await box().has(nameOf(g)), true)
       t.is(await box().has('1795312345679'), false)

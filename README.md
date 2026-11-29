@@ -3,10 +3,11 @@
 The mrepo request protocol: it takes requests in from the inbox and moves
 them through pending, execute and done.
 
-A request arrives in a record. It is checked at the inbox against its
+The inbox and the outbox are the `haicc` plane's, `haicc/inbox` and
+`haicc/outbox`. A request arrives in a record. It is checked at the inbox against its
 declared types and the mrepo's API, queued in `request/pending/default`, moved one at a time
 into `request/execute`, then into `request/done`, and sent back through the
-outbox. The module also holds the records, the boxes, logging, following,
+outbox (`haicc/outbox`). The module also holds the records, the boxes, logging, following,
 and the mrepo's storage setting. The runtime runs it, one pass at a time.
 
 ## Links
@@ -65,22 +66,30 @@ setting.
   its name in every layer, 13 digits (`nameOf`). One mrepo's: a request
   from another (a child's answer) gets its own here, on its record, the
   other's kept as the record's `key`.
-- **The drop method** (`lib/boxes.js`): `drop(dir, uri, request)`, the one
+- **The drop method** (`lib/boxes.js`): `drop(dir, request)`, the one
   way anyone drops a request into an mrepo's inbox: its offset given
   under the inbox folder's lock (a streaming folder,
-  `mycelium-container-document`), on the record around it,
-  the file written: its offset back, the sender's confirmation.
+  `mycelium-container-document`), on the record around it, its topic the
+  plane's inbox (`/haicc/inbox`), the file written: its offset back, the
+  sender's confirmation.
   `completed(dir, offset)` waits for its response in the outbox folder
   under the same offset. The mrepo's own requests take their offsets
   from the same lock (`offsetOf(ctx)`, the runtime's `ctx.offset`).
-- **The boxes are layers**, `inbox` and `outbox` (non-atomic): posting is a
+- **The boxes are layers**, the `haicc` plane's (the management plane),
+  `haicc/inbox` and `haicc/outbox` (non-atomic), their names once in
+  `lib/boxes.js`: the plane (`PLANE`), the layers (`INBOX_LAYER`,
+  `OUTBOX_LAYER`), their records' topics, the plane's positions
+  (`INBOX`, `/haicc/inbox`; `OUTBOX`, `/haicc/outbox`), their folders,
+  `<dir>/haicc/inbox/` and `<dir>/haicc/outbox/` (`inboxOf(dir)`,
+  `outboxOf(dir)`; `hasInbox(dir)`, whether there is one). Posting is a
   commit, `post(ctx, record)` (an input adding its commit: native git)
   or `post(ctx)` (the inbox folder's new records, the layer's working
   tree: what came after the layer's last); answers committed into
-  `outbox`, then written into the outbox folder (`outboxOf(dir)`);
-  nothing removed. An mrepo by its directory: `inboxOf(dir)`.
-- **Streaming layers** (`lib/layer.js`, `STREAMS`): the `inbox`, the
-  `outbox` and `request/done`, what only grows, keep a record in
+  `haicc/outbox`, then written into the outbox folder; nothing removed.
+  A record's topic is not checked as it is taken in: internal is
+  trusted (`base-docs-avro`, "Internal is trusted").
+- **Streaming layers** (`lib/layer.js`, `STREAMS`): `haicc/inbox`,
+  `haicc/outbox` and `request/done`, what only grows, keep a record in
   folders by its offset's digits (`/<layer>/17953/179531/<offset>.json`;
   the levels their `.layer.json`'s `structure`); pending and execute are
   flat, the same names. Declared, always: a layer streams because its
@@ -195,10 +204,18 @@ setting.
   merge, on their way to done. One at a time: the next begins when no
   branch is being processed.
 - **Waiting principals**: a branch not being processed has one, which says
-  what it waits for (`processing.waiting`: the folder, the offset there).
-  The child's answer is collected from its
-  outbox folder into pending (the mrepo's own, its record's key that
-  offset) and, at the front of the
+  what it waits for (`processing.waiting`: the offset; a command sent on,
+  the folder of the mrepo it waits on). A command sent on: the child's
+  answer is collected from that mrepo's outbox folder into pending (the
+  mrepo's own, its record's key that offset). A job's (no folder): its
+  output queued into pending by the runtime as the job's promise ends
+  (`mrepo-base-execute`'s `park`), under the offset it reserved, its key
+  that offset; nothing collected here. That queue (`ctx.responses`, in
+  the runtime's memory) is admitted by one function, `drain(ctx)`,
+  beside `admit`, which the runtime's pass calls: an output comes off
+  the queue only once it is admitted; `admit` failing, it and those
+  after it stay queued for the next call. Either way, addressed to the
+  parent by its `reply` (`/<uri>/execute/<key>`), it is, at the front of the
   queue, added to that branch as a record of its own. Merged in with its
   principal, it goes to `request/done` and is not sent on. A response
   nobody waits for goes to `request/done`. `settled()` counts any request
@@ -235,4 +252,4 @@ setting.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, an answer collected), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, an answer collected, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
