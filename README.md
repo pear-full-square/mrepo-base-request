@@ -1,10 +1,10 @@
 # mrepo-base-request
 
-The mrepo request protocol: it takes requests in from the inbox (the
-`haicc` plane's, `haicc/inbox`) and moves them through pending, execute
-and done.
+The mrepo request protocol: it takes requests in from the inbox and moves
+them through pending, execute and done.
 
-A request arrives in a record. It is checked at the inbox against its
+The inbox and the outbox are the `haicc` plane's, `haicc/inbox` and
+`haicc/outbox`. A request arrives in a record. It is checked at the inbox against its
 declared types and the mrepo's API, queued in `request/pending/default`, moved one at a time
 into `request/execute`, then into `request/done`, and sent back through the
 outbox (`haicc/outbox`). The module also holds the records, the boxes, logging, following,
