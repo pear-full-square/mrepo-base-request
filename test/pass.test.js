@@ -36,7 +36,7 @@ test('a request from the inbox: checked by its types, understood from its line, 
   await pass(ctx)
   t.alike(ctx.types.asked, [TYPES.record, TYPES.request], 'the record and the request, each checked by the types the mrepo holds')
   const [p] = await principals(ctx)
-  t.alike([p.name, p.number, p.branch, p.request.number, p.waiting, p.response], [nameOf(o), 1, requestBranch(1), 1, null, null], 'given its number as it was queued; begun on its own branch, by its number, under its name, its offset')
+  t.alike([p.name, p.number, p.branch, p.request.number, p.waiting, p.continuation], [nameOf(o), 1, requestBranch(1), 1, null, null], 'given its number as it was queued; begun on its own branch, by its number, under its name, its offset')
   t.alike([p.request.command, p.request.form, p.request.returned], ['crud/read notes/hello --flags log=debug', { protocol: 'crud', action: 'read', uri: ['main', 'notes/hello'], args: [], flags: { ...NONE, log: 'debug' } }, null], 'its line as typed; its form understood where the outside stands, its flags each its type')
   t.alike(await layer(ctx, PENDING).list(), [], 'out of the queue')
   t.is(await isInternal(ctx, nameOf(o)), false)
@@ -148,14 +148,14 @@ test('a subrequest\'s answer back through the inbox: admitted as its parent\'s c
   // execute's part, stood in for: sent on, what it waits for said on it
   const [p] = await principals(ctx)
   await begin(ctx, name, { ...p.request, sent: { at: 'y', mrepo: 'local/y', folder: 'mrepos/y', offset: 1795312345678 }, processing: { ...p.request.processing, waiting: { resume: false } } })
-  t.alike((await principals(ctx)).map(x => [x.number, x.waiting, x.response]), [[number, { resume: false }, null]], 'waiting: how it continues, no continuation yet')
+  t.alike((await principals(ctx)).map(x => [x.number, x.waiting, x.continuation]), [[number, { resume: false }, null]], 'waiting: how it continues, no continuation yet')
   // the runtime's part, stood in for: the child's completed request pushed on this mrepo's inbox
   const answer = { ...returned(asked('crud/read .', { from: 'local/x', to: 'local/y', reply: '/local/y/haicc/outbox', parent: { mrepo: 'local/x', number } }), 'done', 'Read.'), number: 7 }
   const back = drop(ctx.dir, answer)
   await pass(ctx)
   t.alike(await layer(ctx, PENDING).list(), [], 'admitted and, the parent waiting, added to its branch in the same pass')
   const [q] = await principals(ctx)
-  t.alike([q.name, isReturned(q.response), q.response.returned.message, q.response.number], [name, true, 'Read.', 7], 'the continuation beside its parent, its child\'s number kept')
+  t.alike([q.name, isReturned(q.continuation), q.continuation.returned.message, q.continuation.number], [name, true, 'Read.', 7], 'the continuation beside its parent, its child\'s number kept')
   t.alike((await ctx.repo.read(`/${q.branch}/${nameOf(back)}.json`).then(b => JSON.parse(b.toString()))).offset, back, 'under the name it was given here, its offset in this inbox')
   t.alike(await numberOf(ctx), 2, 'a continuation takes no number')
   // a second: its parent has its continuation already: a stray, kept in done
@@ -193,7 +193,7 @@ test('a job\'s request waiting: its output queued under its parent by the runtim
   t.alike(await admit(ctx, output, { origin: 'internal', name: nameOf(offset), key: String(offset) }), { name: nameOf(offset), queued: true }, 'queued in pending, under its own offset')
   await request(ctx)
   const [q] = await principals(ctx)
-  t.alike([q.waiting, isReturned(q.response), q.response.returned.message], [{ resume: true }, true, 'Read.'], 'its parent by parent.number: added to its branch, beside its principal')
+  t.alike([q.waiting, isReturned(q.continuation), q.continuation.returned.message], [{ resume: true }, true, 'Read.'], 'its parent by parent.number: added to its branch, beside its principal')
   t.alike(await layer(ctx, PENDING).list(), [], 'out of the queue')
 })
 

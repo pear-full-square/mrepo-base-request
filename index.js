@@ -349,10 +349,10 @@ export const continues = (ctx, r, number) => isReturned(r) && r.parent?.mrepo ==
 
 // The request branches here, each with its principal (the request whose
 // number names the branch): { number, name, branch, request, waiting
-// (processing.waiting: { resume }, null when it waits for none), response
-// (its continuation, once added: the branch's completed record whose
-// parent is this principal, by parent.number) }.
-// A branch not being processed has a waiting principal: waiting, no response.
+// (processing.waiting: { resume }, null when it waits for none),
+// continuation (once added: the branch's completed record whose parent is
+// this principal, by parent.number) }.
+// A branch not being processed has a waiting principal: waiting, no continuation.
 export async function principals (ctx) {
   const out = []
   for (const [b] of await ctx.backend.listBranches()) {
@@ -360,17 +360,17 @@ export async function principals (ctx) {
     if (!id) continue
     const number = Number(id)
     let principal = null
-    let response = null
+    let continuation = null
     for (const [path, n] of await ctx.repo.select(`/${b}/*`)) {
       const name = n.type === 'blob' && path.endsWith('.json') ? path.slice(path.lastIndexOf('/') + 1, -'.json'.length) : null
       if (!name || name.startsWith('.')) continue
       const rec = await ctx.repo.read(`/${b}/${name}.json`).then(x => JSON.parse(x.toString()), () => null)
-      if (continues(ctx, rec?.value, number)) response = rec.value
+      if (continues(ctx, rec?.value, number)) continuation = rec.value
       else if (rec?.value?.number === number) principal = { name, request: rec.value }
     }
     if (!principal) continue
     const waiting = principal.request.processing?.waiting ?? null
-    out.push({ number, name: principal.name, branch: b, request: principal.request, waiting, response: waiting ? response : null })
+    out.push({ number, name: principal.name, branch: b, request: principal.request, waiting, continuation: waiting ? continuation : null })
   }
   return out
 }
@@ -413,7 +413,7 @@ export async function request (ctx) {
       // a parent here (pushed on this inbox by the runtime, from the linked
       // mrepo's outbox): admitted as that parent's continuation, queued for
       // its branch; any other, a stray, kept in done
-      if (isReturned(rec.value) && !continues(ctx, rec.value)) { await done.put(name, record(`/${DONE}`, rec.value, Number(name)), `Stray response ${name}`); await point(ctx, name); continue }
+      if (isReturned(rec.value) && !continues(ctx, rec.value)) { await done.put(name, record(`/${DONE}`, rec.value, Number(name)), `Stray continuation ${name}`); await point(ctx, name); continue }
       await admit(ctx, rec.value, { origin: 'inbox', name })
     }
     ctx.seen.inbox = head
@@ -438,7 +438,7 @@ export async function request (ctx) {
   const now = await principals(ctx)
   const queued = await pending.arrived()
   for (const name of queued.filter(n => now.some(p => p.name === n))) await pending.remove(name, `${name}: on its branch`)
-  const busy = now.some(p => !p.waiting || p.response) || (await execute.list()).length > 0
+  const busy = now.some(p => !p.waiting || p.continuation) || (await execute.list()).length > 0
   const next = queued.find(n => !now.some(p => p.name === n))
   if (!busy && next) {
     const rec = await pending.read(next)
@@ -450,13 +450,13 @@ export async function request (ctx) {
     if (continues(ctx, rec.value)) {
       const number = rec.value.parent.number
       const p = now.find(x => x.number === number)
-      if (p?.waiting && !p.response) {
+      if (p?.waiting && !p.continuation) {
         // (under the name it was given here: one name through this mrepo)
         const c = await ctx.writer.change(p.branch)
         await c.put(`/${next}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, rec.value, Number(next), rec.key)) + '\n'))
         await c.commit(`${number}: its continuation, ${next}`, { author: AUTHOR })
       } else {
-        await done.put(next, record(`/${DONE}`, rec.value, Number(next), rec.key ?? null), `Stray response ${next}`)
+        await done.put(next, record(`/${DONE}`, rec.value, Number(next), rec.key ?? null), `Stray continuation ${next}`)
       }
       await pending.remove(next, `${next}: a continuation${p ? ` for ${number}` : ''}`)
       return

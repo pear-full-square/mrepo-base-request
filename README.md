@@ -229,7 +229,8 @@ setting.
   completed request is picked up from the linked mrepo's outbox and
   pushed on this mrepo's inbox by the runtime (`mrepo-base-runtime`, the
   way back); the intake admits it as its parent's continuation, queued,
-  the pointer moved with it, not checked, not numbered. A job's: its
+  the pointer moved with it, checked by its types (`wrong`) as any
+  record from the inbox but not by an API, not numbered. A job's: its
   output queued into pending by the runtime as the job's promise ends
   (`mrepo-base-execute`'s `park`), under the offset it reserved, its key
   that offset. That queue (`ctx.responses`, in the runtime's memory) is
