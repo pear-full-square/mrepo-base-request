@@ -35,8 +35,9 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in
 - its types not held: nothing is taken in
 - the mrepo's own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits
-- a request waiting for another mrepo's answer: collected from its outbox, by the offset it has there; on the principal's branch, its key that offset
-- a job's request waiting: no folder to collect from; its output queued under its parent by the runtime, added to the branch
+- the number kept by name: a placeholder in the queue, .next-<number>, renamed in the commit that queues; after a restart the numbers go on from it
+- a subrequest's answer back through the inbox: admitted as its parent's continuation, added to the parent's branch by parent.number; a second, or one for no parent here, a stray
+- a job's request waiting: its output queued under its parent by the runtime, its continuation, added to the branch
 - the jobs' outputs drained: each admitted under the offset its job reserved; admit failing, the output and those after it stay queued for the next call
 
 ## `request.test.js`
