@@ -3,7 +3,8 @@ import fs, { mkdtempSync, rmSync, writeFileSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, nativeBackend, openRepo, writer } from 'mycelium-git'
-import { post, inboxFolder, inboxOf, outboxOf, hasInbox, layer, requestRecord, setting, gitdirOf, isWork, arriving, drop, nameOf, AUTHOR, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, STREAMS } from '../index.js'
+import { post, inboxFolder, inboxOf, outboxOf, hasInbox, layer, requestRecord, setting, gitdirOf, isWork, arriving, drop, AUTHOR, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, STREAMS } from '../index.js'
+import { nameOf } from 'mycelium-topic-folder'
 
 async function ctxOn (work, backend) {
   await backend.init()

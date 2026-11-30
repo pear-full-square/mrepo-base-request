@@ -28,33 +28,35 @@ Also the records, the boxes and the local dispatcher, and the repository's
 setting.
 
 - **A record, a data container naming its content's type**
-  (`lib/record.js`, `record(topic, valueType, value, offset, key)`):
-  where it is (`topic`, `offset`), when it was made (`timestamp`, a time
-  as JSON holds one, ISO 8601), its payload (`key`, `value`) described by
-  its `headers`, its value's type there by URI (`headers.valueType`).
-  Around a request, one level, `requestRecord(topic, request, offset,
-  key)`, the request's type's URI in one place (`REQUEST`); each
-  hand-over a new record, its topic the new place, around the same
-  request.
-- **A topic's records** (`lib/record.js`): a record a file under its
-  offset, `pathOf(topic, offset)`, `<topic>/<13 digits>.json`; the next
-  of a topic, `next(topic, valueType, value, after)`, its offset now or
-  the latest's plus one; the latest, `latest(reader, topic)`, the highest
-  13-digit name in its folder, parsed, or none: a setting is its topic's
-  latest record. (Its offset from the last committed record limits a
-  topic to one record per request; withdrawn as a rule, `next` changes
-  with the second part: `base-docs-avro`, "Offsets independent of
-  commits".) The runtime layer's topics, named
+  (`mycelium-topic-folder`'s `record`, a topic implemented on a folder:
+  `pathOf`, `next`, `latest`, `update`, imported from there, not
+  offered here): around a request, one level, `requestRecord(topic,
+  request, offset, key)` (`lib/record.js`), the request's type's URI in
+  one place (`REQUEST`); each hand-over a new record, its topic the new
+  place, around the same request. The runtime layer's topics, named
   here: `IDENTITY` (`/runtime/identity`, `{ uri }`, the mrepo's own
   unique URI, written at deploy by `identityRecord(uri, at)`, its offset
-  and timestamp both `at`) and `SERVICE_STATE`
-  (`/runtime/service-state`, `{ state }`, where the mrepo has a
-  service); `runtimeData` reads the service state's latest. Their types are the runtime package's
+  and timestamp both `at`), `SERVICE_STATE` (`/runtime/service-state`,
+  `{ state }`, where the mrepo has a service) and `HOOKS`
+  (`/runtime/hooks`, below); `runtimeData` reads the service state's
+  latest. Their types are the runtime package's
   (`haiccing/base-package-runtime`, `types/`: `record`, `request`): the
   record and the request are made here by code made for them, with no
   schema at runtime; that they are their types' is checked at build
   time, in the runtime package's `types` test, by compatibility
   (`base-docs-avro`, "Build time and runtime apart").
+- **What a package's setup lays, one rule** (`lib/laid.js`, the deploy's
+  `lay` and `runtime/lay` alike): `isRuntimeConfig(path)`, what is laid
+  from the package that defines the mrepo only (`runtime/*`,
+  `avro/registry/*`, the links' index `links/*`; a layer's own
+  `.layer.json` not); `laidRecord(path, bytes)`, a record not yet in its
+  topic (a string `topic`, `offset` null, its value's type in its
+  headers), at any position; `laying(files, clock)`, the files as they
+  cross in, in path order: each laid record stamped with its offset by
+  the clock (a tick-like function) and written under it in its topic's
+  folder, the hook files one record of the hooks topic
+  (`hooksRecord`), the rest as they are (`base-docs-avro`, "`base`
+  runs on data change records").
 - **A request is self-contained** (`lib/request.js`): its `command`, the
   line as typed; who asked and where its answer goes its own (`from`,
   `to`, `reply`), whatever carries it; its `number`, given as it is
@@ -108,7 +110,7 @@ setting.
 - **The drop method** (`lib/boxes.js`): `drop(dir, request)`, the one
   way anyone drops a request into an mrepo's inbox: its offset given
   under the inbox folder's lock (a streaming folder,
-  `mycelium-container-document`), on the record around it, its topic the
+  `mycelium-topic-folder`), on the record around it, its topic the
   plane's inbox (`/haicc/inbox`), the file written: its offset back, the
   sender's confirmation.
   `completed(dir, offset)` waits for its response in the outbox folder
@@ -275,16 +277,21 @@ setting.
   given: `missing argument: <name>`, with or without a service, before
   the URI is looked at.
 - **Checked** (`check`): its URI canonical; from outside, against the
-  protocols the runtime loaded (`ctx.protocols`): the protocol loaded, the
-  action configured, the URI one its config names (`matches`); and, as it
-  executes, the protocol active (its file in the `protocols` layer:
-  `runtimeData` reads the active set) and an action that names its states
-  in one of them. Nothing is active by default. An internal request is not
-  asked whether its protocol is active.
-- **Hooks** (`hookOf(reader, transition)`, `hookAt`, `TRANSITIONS`,
-  `lib/hooks.js`): the commands of a status transition, a file a
-  transition, `/runtime/hooks/<transition>.haicc`, its lines simple
-  commands run as the mrepo's own requests. The runtime fires `boot` as
+  protocols the runtime loaded (`ctx.protocols`): the protocol loaded
+  (one that is not, said with those that are), the action configured,
+  the URI one its config names (`matches`); and, as it executes, an
+  action that names its states in one of them. Nothing of activation:
+  every protocol loaded can be requested, no gate for now
+  (`base-docs-package`, `mrepo/protocols`, "Gate").
+- **Hooks** (`hookOf(reader, transition)`, `hookFileOf`, `hooksRecord`,
+  `HOOKS`, `TRANSITIONS`, `lib/hooks.js`): the commands of a status
+  transition, one record of the runtime layer's hooks topic
+  (`/runtime/hooks`), its value the document of the mrepo's hooks by
+  transition (`hooks`, the runtime package's type, each a
+  `hook/script`, `{ text }`), made as it is laid from the defining
+  package's `runtime/hooks/<transition>.haicc` files; `hookOf` reads
+  the latest (a tombstone: none); its lines simple commands run as the
+  mrepo's own requests. The runtime fires `boot` as
   it starts, then `commission` (once: the runtime starts at a deploy
   only, the deploy waiting for it), and `decommission` when a teardown
   asks, before it is stopped; the service fires `initialise`, `start`,
@@ -301,4 +308,4 @@ setting.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (activation, state, internal), hooks and a script's lines, flags, the log, a record; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (state, internal), hooks and a script's lines, what a setup lays, flags, the log, a record; each test by its name in [test/](test/).

@@ -30,16 +30,17 @@
 // A request keeps its name through its moves; a restart finishes a move half
 // done (in both: the old place cleared). The boxes (lib/boxes.js) are layers.
 import { post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX } from './lib/boxes.js'
-import { record, requestRecord, REQUEST, pathOf, next, latest, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
+import { requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
 import { FLAGS, LAYER, NONE, typed, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites } from './lib/flags.js'
 import { layer, AUTHOR, STREAMS, declarationOf } from './lib/layer.js'
-import { nameOf } from 'mycelium-container-document'
+import { nameOf, latest } from 'mycelium-topic-folder'
 import { json } from 'mycelium-value'
 import { query } from 'mrepo-base-xpath'
 import { viewOf, gitdirOf, setting, isWork, SETTING, MREPOS, SCRIPTS } from './lib/view.js'
 import { relative, from, within, slashed, unslashed, segmented, joined, positionOf } from 'mycelium-uri'
 import { interpret, read, carrying, layerFor, problems, passesOn, ROOT, MAIN, STANDING } from './lib/command.js'
-import { hookOf, hookAt, HOOKS, TRANSITIONS } from './lib/hooks.js'
+import { hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS } from './lib/hooks.js'
+import { isRuntimeConfig, laidRecord, laying } from './lib/laid.js'
 import { words, lineOf, parse, send, run as runLines } from './lib/lines.js'
 
 export { follow } from './lib/follow.js'
@@ -47,32 +48,21 @@ import { asked, filled, understood, unread, noted, measured, returned, isReturne
 import { wrapped, opened, handed, needed } from './lib/attachment.js'
 
 export { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS, wrapped, opened, handed, needed }
-export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, nameOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, record, requestRecord, REQUEST, pathOf, next, latest, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookAt, HOOKS, TRANSITIONS, words, parse, send, runLines }
+export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines }
 
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'
 export const DONE = 'request/done'
 
 // The runtime's data the check reads: the service state (where the mrepo
-// has a service: its topic's latest record, /runtime/service-state), the protocols the runtime loaded, their configs by name
-// (ctx.protocols: { <protocol>: { actions: { <action>: { uris, states } } } }),
-// and the active ones: those with their file in the protocols layer
-// (/protocols/<protocol>.json, written by protocol/activate), by name.
+// has a service: its topic's latest record, /runtime/service-state), the
+// protocols the runtime loaded, their configs by name (ctx.protocols:
+// { <protocol>: { actions: { <action>: { uris, states } } } }). Nothing of
+// activation: every protocol loaded can be requested (base-docs-package,
+// mrepo/protocols, "Gate").
 export async function runtimeData ({ repo, protocols = null }) {
-  // a document that may not be there: null then; one that is there and is
-  // no document is an error (said as the request's: runtime data: ...)
-  const read = async p => {
-    const bytes = await repo.find(p)
-    if (bytes === null) return null
-    try { return JSON.parse(bytes.toString()) } catch (err) { throw new Error(`not a document: ${p}`, { cause: err }) }
-  }
-  const active = {}
-  for (const [p] of await repo.select('/protocols/*')) {
-    const name = p.slice(p.lastIndexOf('/') + 1)
-    if (name.endsWith('.json') && name !== '.layer.json') active[name.slice(0, -5)] = await read(p) ?? {}
-  }
   // the service state: its topic's latest record's value (none: no service)
-  return { service: (await latest(repo, SERVICE_STATE))?.value ?? null, protocols, active }
+  return { service: (await latest(repo, SERVICE_STATE))?.value ?? null, protocols }
 }
 
 // A URI against a pattern of an action's config. Both are written where
@@ -117,18 +107,16 @@ export function missing (cfg, uri, args = []) {
 //                      segment, or a position in main and the URI written
 //                      there), together a URI the config names (its
 //                      patterns are written at main); and
-//                      now (state: true, as it
-//                      executes): its protocol active (nothing is by
-//                      default: protocol/activate, from a hook), and an
-//                      action that names its states (the service's own) in
-//                      one of them
+//                      now (state: true, as it executes): an action that
+//                      names its states (the service's own) in one of
+//                      them. Nothing of activation: every protocol loaded
+//                      can be requested (no gate for now)
 //   internal           the mrepo's own (not from the inbox: a hook, an
-//                      action's): not asked whether active; what its
-//                      action's config asks for given; its states where the
-//                      action names them
-// At the inbox neither the activation nor the state is checked (state:
-// false): the queue may hold requests that change them first.
-export function check (value, { service, protocols, active }, { state = true, internal = false } = {}) {
+//                      action's): what its action's config asks for given;
+//                      its states where the action names them
+// At the inbox the state is not checked (state: false): the queue may hold
+// requests that change it first.
+export function check (value, { service, protocols }, { state = true, internal = false } = {}) {
   if (!value || typeof value !== 'object') return 'not a request'
   let uri
   try { uri = segmented(value.uri) } catch (err) { return err.message }
@@ -136,7 +124,7 @@ export function check (value, { service, protocols, active }, { state = true, in
   const cfg = protocols?.[protocol]?.actions?.[action]
   const now = () => (state && cfg?.states && service && !cfg.states.includes(service.state)) ? `not now: ${protocol} ${action} (the service is ${service.state})` : null
   if (internal) return missing(cfg, uri, value.args) ?? now()
-  if (!protocols?.[protocol]) return `no protocol: ${protocol} (${Object.keys(active ?? {}).sort().join(', ')})`
+  if (!protocols?.[protocol]) return `no protocol: ${protocol} (${Object.keys(protocols ?? {}).sort().join(', ')})`
   if (!cfg) return `no action: ${protocol} ${action} (${Object.keys(protocols[protocol].actions ?? {}).sort().join(', ')})`
   // (before its URI is looked at: a target left out is the position itself
   // and would only be said not offered there)
@@ -147,7 +135,6 @@ export function check (value, { service, protocols, active }, { state = true, in
   const inLayer = uri.length >= 2 && uri[0] === at ? joined(uri.slice(1)) : null
   if (inLayer === null || !(cfg.uris || []).some(p => matches(p, inLayer))) return `not offered: ${protocol} ${action} at ${inLayer ?? joined(uri)}`
   if (!state) return null
-  if (!active?.[protocol]) return `not now: ${protocol} ${action} (${protocol} is not active${service ? `; the service is ${service.state}` : ''})`
   return now()
 }
 
@@ -189,8 +176,7 @@ async function refuse (ctx, name, request, message, origin, label = 'Refused') {
 // refused (returned failed, in request/done, sent back).
 //   origin 'inbox'      the external checks: the API, the state as known now
 //   origin 'internal'   the mrepo's own (its runtime's, an action's):
-//                       trusted: any layer (by the flag), not asked whether
-//                       its protocol is active
+//                       trusted: any layer (by the flag)
 // No mark on the request: internal is having no record in the inbox, which
 // keeps its history (isInternal).
 // Its name: its offset (13 digits): the one it arrived with at the inbox;
