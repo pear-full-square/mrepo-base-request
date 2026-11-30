@@ -188,27 +188,25 @@ setting.
   an action that passes its words on (its config: `command: true`) the
   list is that step's and the next command starts after the `--` that
   closes it. A list is closed by `--` or by the end of the command,
-  nothing else: every word in between is a flag, but a tail flag's
-  (none now): every word after it, to the end of the command, is its
-  text. The next command's words are left as written.
+  nothing else: every word in between is a flag. The next command's
+  words are left as written.
   `layer=<name>`: the layer the command's own URI is read at, `main`
   by default (`LAYER`, `layerOf`, `layerFor`); the URI of an action that
   passes on stays in `main`, a position.
   `FLAGS`: the flags there are, each its declaration (`flags/`): its
   kind, its scope, the values it takes (`log`: `info`, `verbose`,
   `debug`); `sorted(flags)`: those, and the others, each with why.
-  **Strict** (`problems(form, protocols)`): a flag that is none, a value
-  its flag does not take (a tail flag with no text), a rewrite on a
-  command that is not the last or whose protocol is not here, more than
-  one rewrite: nothing of the command is run; at the door
-  the request is returned `failed`, `Not run: its flags.`, then each
-  reason a line, each a warning in its log too. **A rewrite**: the
-  command it is on becomes another request before the door, which
-  checks the rewritten one (its line as typed still its `command`).
+  **Strict** (`problems(form, protocols)`): a flag that is none, or a
+  value its flag does not take: nothing of the command is run; at the
+  door the request is returned `failed`, `Not run: its flags.`, then
+  each reason a line, each a warning in its log too.
   The flags there are now: `log`, `layer`, `physical`; `help` and
-  `feedback` (rewrites, to `help/annotate` and `haici/feedback`) and
-  `container` (a deploy into a container) come back with the help,
-  haici and container packages, when they are brought over.
+  `feedback` (rewrites, to `help/annotate` and `haici/feedback`: the
+  command a rewrite flag is on made another request before the door;
+  `feedback` a tail, its text every word after it) and `container` (a
+  deploy into a container) come back with the help, haici and container
+  packages, when they are brought over, and the rewrite, the tail and
+  their checks with them.
 - **A request's URI is relative**: no leading slash, as written where
   its writer stands. `.` is the position itself, and so is none given;
   `./x` is `x`. A leading slash is refused.

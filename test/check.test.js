@@ -4,7 +4,7 @@ import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
 import { record, pathOf } from 'mycelium-topic-folder'
-import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -213,7 +213,7 @@ test('flags: written after a command\'s URI, that step\'s; -- says where what fo
   // in a form: a record, a field each flag there is, each its own type
   t.alike(NONE, { log: null, layer: null, physical: false }, 'none written: one that stands alone false, one that takes a value null')
   t.alike(typed({ log: 'debug', physical: true }), { ...NONE, log: 'debug', physical: true }, 'those written, each its type')
-  t.alike([sorted(NONE), chained(typed({ log: 'debug' })), rewrites(typed({ physical: true })), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, [], 'request', 'logical'], 'read the same as written: null and false are not written')
+  t.alike([sorted(NONE), chained(typed({ log: 'debug' })), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, 'request', 'logical'], 'read the same as written: null and false are not written')
 })
 
 test('the flag unit: a folder a flag, each listed, its declaration; what holds down a chain; strict: what keeps a command from being run', (t) => {
@@ -221,12 +221,10 @@ test('the flag unit: a folder a flag, each listed, its declaration; what holds d
   const folders = readdirSync(here, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
   t.alike(Object.keys(FLAGS).sort(), folders, 'every folder of flags/ listed, each listed one a folder')
   for (const [name, f] of Object.entries(FLAGS)) {
-    t.ok(['modifier', 'option', 'rewrite'].includes(f.kind) && ['chain', 'step', 'last'].includes(f.scope), `${name}: its kind and its scope`)
+    t.ok(['modifier', 'option'].includes(f.kind) && ['chain', 'step'].includes(f.scope), `${name}: its kind and its scope`)
     t.ok(f.values === null || Array.isArray(f.values) || f.values instanceof RegExp, `${name}: its values, a list, a pattern or none`)
-    if (f.kind === 'rewrite') t.ok(typeof f.protocol === 'string' && typeof f.rewrite === 'function', `${name}: a rewrite names its protocol and how it rewrites`)
   }
   t.alike(chained({ log: 'debug', layer: 'request', nope: true }), { log: 'debug', layer: 'request', nope: true }, 'held down a chain (one there is none of: carried, said where it arrives)')
-  t.alike(rewrites({ log: 'debug', physical: true }), [], 'no rewrite among the flags there are')
   // strict: nothing of the command run, said why
   const both = { crud: { actions: { read: { uris: ['**'] } } } }
   t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
@@ -234,8 +232,8 @@ test('the flag unit: a folder a flag, each listed, its declaration; what holds d
   const haicc = { ...both, haicc: { default: 'goto', actions: { goto: { command: true, uris: ['**'] } } } }
   t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'log=debug'], haicc, STANDING).args, ['crud/read', 'x', '--flags', 'log=debug'], 'written after the last command\'s URI: that command\'s, passed on as written')
   t.alike(problems(read(['crud/read', 'x', '--flags', 'log=debug'], both, STANDING), both), [], 'nothing in the way')
-  // help, feedback (rewrites; feedback a tail) and container come back
-  // with the help, haici and container packages
+  // help, feedback (rewrites, and their checks; feedback a tail) and
+  // container come back with the help, haici and container packages
 })
 
 test('a command sent on: the flags in force written into its line, those that hold down a chain', (t) => {
