@@ -1,18 +1,17 @@
 // mrepo-base-request: the request protocol, base variant
 //. One pass over its data states, given the runtime's
-// context ({ work, name, backend, repo, writer, seen, types }: read
-// access to the repository, the writer held by the runtime, the types
-// the mrepo holds, its avro layer's, as the runtime read them). A stream holds records
+// context ({ work, name, backend, repo, writer, seen }: read
+// access to the repository, the writer held by the runtime). A stream holds records
 // (lib/record.js), one level: the transport's envelope around a request
 // (lib/request.js), self-contained; each hand-over is a new record around
 // the same request.
 //   new records in the inbox      (the haicc plane's, haicc/inbox: its head
 //   layer                         moved since it last looked: the records
-//                                 after its pointer) checked (the inbox is
-//                                 the root's validation point): its
-//                                 envelope a record and its value a request,
-//                                 as their types say (the mrepo's own,
-//                                 strict); its form understood from
+//                                 after its pointer) taken in, no type
+//                                 checked (internal is trusted: its writers
+//                                 write by the types; one that does not read,
+//                                 or holds no request, refused); its form
+//                                 understood from
 //                                 its line; its URI canonical, its protocol
 //                                 and action offered there; then queued, in
 //                                 request/pending/default, given its number;
@@ -53,8 +52,6 @@ export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint,
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'
 export const DONE = 'request/done'
-// The types the pass checks with, by their URIs (the runtime package's).
-export const TYPES = { record: 'haiccing/base-package-runtime/record', request: 'haiccing/base-package-runtime/request' }
 
 // The runtime's data the check reads: the service state (where the mrepo
 // has a service), the protocols the runtime loaded, their configs by name
@@ -173,20 +170,6 @@ const branches = async ctx => Object.fromEntries(await ctx.backend.listBranches(
 // a line.
 export const refusal = (...why) => ['Refused, nothing run.', ...why].join('\n')
 export const unrunLines = why => ['Not run: its flags.', ...why].join('\n')
-
-// What is wrong with something given as a record around a request, by the
-// declared types, strict: the envelope (the record without its value) and
-// its value, each checked by the types the mrepo holds (ctx.types, its avro
-// layer's). -> the lines; [] when nothing is. Its types not held: said, an
-// mrepo takes nothing in without them.
-export function wrong (ctx, rec) {
-  const missing = Object.values(TYPES).filter(t => !ctx.types?.held.includes(t))
-  if (missing.length) return [`its types are not held here: ${missing.join(', ')} (the mrepo's avro layer; nothing is taken in without them)`]
-  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return ['not a record']
-  const { value, ...envelope } = rec
-  const said = (what, type, v) => { const r = ctx.types.valid(type, v); return r.valid ? [] : r.problems.map(p => `not a ${what} (${type}): ${p.at || '.'}, expected ${p.expected}`) }
-  return [...said('record', TYPES.record, envelope), ...said('request', TYPES.request, value)]
-}
 
 // A request refused: returned failed, saying why; in request/done, sent
 // back; from the inbox, the pointer past it.
@@ -401,12 +384,17 @@ export async function request (ctx) {
     const box = layer(ctx, INBOX_LAYER)
     for (const name of await arriving(ctx)) {
       let rec = null
-      // catch: a record that does not read is none: refused below
-      try { rec = await box.read(name) } catch {}
-      // by its types, before its content is looked at: what is no record
-      // around a request is returned as what stands for it (unread)
-      const why = wrong(ctx, rec)
-      if (why.length) { await refuse(ctx, name, unread({ reply: rec?.value?.reply }), refusal(...why), 'inbox'); continue }
+      let why = null
+      // catch: a record that does not read: refused below, its reason said
+      try { rec = await box.read(name) } catch (err) { why = `not a record: ${err.message}` }
+      // no type checked (internal is trusted: its writers write by the
+      // types, checked at build time; base-docs-avro, "Internal is
+      // trusted"). What cannot be taken in at all, a record that does not
+      // read or one that holds no request (no value), is returned failed
+      // as what stands for it (unread), the error inside: an exception
+      // path never holds the work up
+      if (!why && !(rec?.value && typeof rec.value === 'object' && !Array.isArray(rec.value))) why = 'not a record around a request: no value in it'
+      if (why) { await refuse(ctx, name, unread({ reply: rec?.value?.reply }), refusal(why), 'inbox'); continue }
       // (its topic not checked: a record's topic is its plane's position,
       // /haicc/inbox, and internal is trusted: base-docs-avro)
       // returned already: not something to run. A subrequest's answer for

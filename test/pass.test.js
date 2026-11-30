@@ -3,15 +3,11 @@ import fs, { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, admit, drain, internal, ensure, AUTHOR, principals, begin, wrong, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, TYPES, NONE } from '../index.js'
+import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../index.js'
 
-// The types the mrepo holds, as the runtime read them, stood in for: what it is
-// asked noted, a value refused where it carries `odd` (the types themselves
-// and the registry are tested where they are: the runtime's package).
-const types = () => {
-  const asked = []
-  return { asked, held: Object.values(TYPES), valid: (type, value) => { asked.push(type); return value && typeof value === 'object' && !('odd' in value) ? { valid: true } : { valid: false, problems: [{ at: 'odd', expected: 'nothing there' }] } } }
-}
+// No types in the context: the pass checks none (internal is trusted; what
+// the module writes is checked against the runtime package's types in its
+// test, at build time).
 const protocols = {
   crud: { actions: { read: { uris: ['**'] }, create: { uris: ['<name>/**'], args: ['document'] } } },
   help: { default: 'annotate', actions: { annotate: { uris: ['**'] } } }
@@ -22,7 +18,7 @@ async function mrepo (t, more = {}) {
   const dir = join(work, 'mrepos', 'local', 'x')
   const backend = p2pgitBackend(join(dir, '.git'), { fs })
   await backend.init()
-  const ctx = { work, dir, name: 'x', uri: 'local/x', backend, repo: openRepo(backend), writer: writer(backend), protocols, types: types(), ...more }
+  const ctx = { work, dir, name: 'x', uri: 'local/x', backend, repo: openRepo(backend), writer: writer(backend), protocols, ...more }
   for (const b of [PENDING, EXECUTE, DONE]) await ensure(ctx, b)
   return ctx
 }
@@ -30,11 +26,11 @@ const pass = async ctx => { await post(ctx); await request(ctx) }
 const from = { from: 'terminal', reply: '/terminal' }
 const read = (ctx, branch, name) => layer(ctx, branch).read(name)
 
-test('a request from the inbox: checked by its types, understood from its line, queued, begun on its branch; returned: in done, sent back', async (t) => {
+test('a request from the inbox: taken in with no type check, understood from its line, queued, begun on its branch; returned: in done, sent back', async (t) => {
   const ctx = await mrepo(t)
   const o = drop(ctx.dir, asked('crud/read notes/hello --flags log=debug', from))
   await pass(ctx)
-  t.alike(ctx.types.asked, [TYPES.record, TYPES.request], 'the record and the request, each checked by the types the mrepo holds')
+  t.absent('types' in ctx, 'no types held in the context: none needed to take it in')
   const [p] = await principals(ctx)
   t.alike([p.name, p.number, p.branch, p.request.number, p.waiting, p.continuation], [nameOf(o), 1, requestBranch(1), 1, null, null], 'given its number as it was queued; begun on its own branch, by its number, under its name, its offset')
   t.alike([p.request.command, p.request.form, p.request.returned], ['crud/read notes/hello --flags log=debug', { protocol: 'crud', action: 'read', uri: ['main', 'notes/hello'], args: [], flags: { ...NONE, log: 'debug' } }, null], 'its line as typed; its form understood where the outside stands, its flags each its type')
@@ -59,7 +55,7 @@ test('a request from the inbox: checked by its types, understood from its line, 
 test('refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in', async (t) => {
   const ctx = await mrepo(t)
   const dropped = {
-    odd: drop(ctx.dir, { odd: true, reply: '/terminal' }),
+    empty: drop(ctx.dir, asked('crud/read x', from)),
     none: drop(ctx.dir, asked('nope/read x', from)),
     line: drop(ctx.dir, asked('crud/read "x', from)),
     lacks: drop(ctx.dir, asked('crud/create notes/a', from)),
@@ -69,12 +65,16 @@ test('refused at the inbox: returned failed, saying why in words; in done, sent 
   }
   // another topic on a record: not checked (internal is trusted): taken in
   const other = drop(ctx.dir, asked('crud/read x', from))
-  const there = join(ctx.dir, 'haicc', 'inbox', String(other).slice(0, 5), String(other).slice(0, 6), `${other}.json`)
+  const fileOf = o => join(ctx.dir, 'haicc', 'inbox', String(o).slice(0, 5), String(o).slice(0, 6), `${o}.json`)
+  const there = fileOf(other)
   writeFileSync(there, JSON.stringify({ ...JSON.parse(readFileSync(there, 'utf8')), topic: '/local/y/inbox' }))
+  // a record that holds no request (no value)
+  const { value, ...envelope } = JSON.parse(readFileSync(fileOf(dropped.empty), 'utf8'))
+  writeFileSync(fileOf(dropped.empty), JSON.stringify(envelope))
   await pass(ctx)
   const said = async o => { const r = (await read(ctx, DONE, nameOf(o))).value; return [r.returned.status, r.returned.message] }
-  t.alike(await said(dropped.odd), ['failed', 'Refused, nothing run.\nnot a request (haiccing/base-package-runtime/request): odd, expected nothing there'], 'not a request by its type: what is wrong, where')
-  t.alike((await read(ctx, DONE, nameOf(dropped.odd))).value.command, null, 'what stands for it: nothing asked')
+  t.alike(await said(dropped.empty), ['failed', 'Refused, nothing run.\nnot a record around a request: no value in it'], 'a record that holds no request: completed failed, the error inside')
+  t.alike((await read(ctx, DONE, nameOf(dropped.empty))).value.command, null, 'what stands for it: nothing asked')
   t.alike(await said(dropped.none), ['failed', 'Refused, nothing run.\nno protocol: nope ()'], 'the outcome first, then why, a fact a line')
   t.alike(await said(dropped.line), ['failed', 'Refused, nothing run.\nnot a command: crud/read "x (a quote not closed)'])
   t.alike(await said(dropped.lacks), ['failed', 'Refused, nothing run.\nmissing argument: document'])
@@ -82,22 +82,33 @@ test('refused at the inbox: returned failed, saying why in words; in done, sent 
   t.alike((await read(ctx, DONE, nameOf(dropped.flag))).value.processing.log.map(e => [e.level, e.event, e.line]), [['warn', 'request.flag', 'no flag: nope (container, feedback, help, layer, log, physical)'], ['warn', 'request.flag', 'log=loud: not one of info, verbose, debug']], 'and each a warning in its log')
   t.alike((await layer(ctx, PENDING).read(nameOf(other))).value.command, 'crud/read x', 'its topic not checked (internal is trusted): queued')
   const back = outboxOf(ctx.dir)
-  t.alike([dropped.odd, dropped.none, dropped.line, dropped.lacks, dropped.flag].map(o => back.has(o)), [true, true, true, true, true], 'each sent back, where it said its answer goes')
+  t.alike([dropped.none, dropped.line, dropped.lacks, dropped.flag].map(o => back.has(o)), [true, true, true, true], 'each sent back, where it said its answer goes')
+  t.absent(back.has(dropped.empty), 'one that holds no request: nowhere named for its answer, kept in done')
   t.alike(back.read(dropped.none).value.returned, (await read(ctx, DONE, nameOf(dropped.none))).value.returned, 'the same request as in done')
   t.absent(back.has(dropped.quiet), 'one that names nowhere for its answer: kept in done, not sent')
   t.alike((await said(dropped.quiet))[0], 'failed')
   const [p] = await principals(ctx)
   t.alike([p.name, p.request.form], [nameOf(dropped.good), { protocol: 'help', action: 'annotate', uri: ['main', 'crud/read'], args: [], flags: NONE }], 'the one that is right: begun, the refused ones past (its action the protocol\'s default)')
   t.is(refusal('a', 'b'), 'Refused, nothing run.\na\nb')
+  // a record in the inbox layer that does not read at all (committed there
+  // as it is, after the folder's checkpoint): completed failed, its reason inside
+  const garbled = drop(ctx.dir, asked('crud/read x', from))
+  await post(ctx)
+  const c = await ctx.writer.change(INBOX_LAYER)
+  await c.put(await layer(ctx, INBOX_LAYER).within(nameOf(garbled)), Buffer.from('{ not json'))
+  await c.commit('Garbled', { author: AUTHOR })
+  await request(ctx)
+  const [status, message] = await said(garbled)
+  t.alike([status, message.split('\n')[0], message.split('\n')[1].startsWith('not a record: ')], ['failed', 'Refused, nothing run.', true], 'one that does not read: completed failed, its reason inside')
 })
 
-test('its types not held: nothing is taken in', async (t) => {
-  const ctx = await mrepo(t, { types: { held: [TYPES.record], valid: () => ({ valid: true }) } })
-  const o = drop(ctx.dir, asked('crud/read x', from))
+test('no type check at the inbox: a record taken in as it is written (internal is trusted), a field its type does not name and all', async (t) => {
+  const ctx = await mrepo(t)
+  const o = drop(ctx.dir, { ...asked('crud/read x', from), extra: true })
   await pass(ctx)
-  t.alike(wrong(ctx, {}), ['its types are not held here: haiccing/base-package-runtime/request (the mrepo\'s avro layer; nothing is taken in without them)'])
-  t.alike((await read(ctx, DONE, nameOf(o))).value.returned, { status: 'failed', message: 'Refused, nothing run.\nits types are not held here: haiccing/base-package-runtime/request (the mrepo\'s avro layer; nothing is taken in without them)', attachments: [] })
-  t.alike(await principals(ctx), [])
+  const [p] = await principals(ctx)
+  t.alike([p.name, p.request.command, p.request.form.uri], [nameOf(o), 'crud/read x', ['main', 'x']], 'taken in, understood and begun: nothing checked by a type')
+  t.absent(await layer(ctx, DONE).list().then(l => l.includes(nameOf(o))), 'not refused')
 })
 
 test('the mrepo\'s own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits', async (t) => {
@@ -141,7 +152,7 @@ test('the number kept by name: a placeholder in the queue, .next-<number>, renam
   t.alike([b.number, (await read(again, PENDING, b.name)).value.number], [3, 3], 'the numbers go on from the placeholder')
 })
 
-test('a subrequest\'s answer back through the inbox: admitted as its parent\'s continuation, added to the parent\'s branch by parent.number; a second, or one for no parent here, a stray', async (t) => {
+test('a subrequest\'s answer back through the inbox, no type checked: admitted as its parent\'s continuation, added to the parent\'s branch by parent.number; a second, or one for no parent here, a stray', async (t) => {
   const ctx = await mrepo(t)
   const { name, number } = await internal(ctx, 'crud/read y')
   await request(ctx)
@@ -178,7 +189,7 @@ test('a subrequest\'s answer back through the inbox: admitted as its parent\'s c
   t.alike([await layer(ctx, PENDING).list(), (await read(ctx, DONE, nameOf(second))).value.returned.message], [[], 'Read.'], 'the second: its parent no longer waits, a stray in done')
 })
 
-test('a job\'s request waiting: its output queued under its parent by the runtime, its continuation, added to the branch', async (t) => {
+test('a job\'s request waiting: its output queued under its parent by the runtime, its continuation, added to the branch, no type checked', async (t) => {
   const ctx = await mrepo(t)
   const { name, number } = await internal(ctx, 'crud/read y')
   await request(ctx)
