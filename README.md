@@ -5,7 +5,7 @@ them through pending, execute and done.
 
 The inbox and the outbox are the `haicc` plane's, `haicc/inbox` and
 `haicc/outbox`. A request arrives in a record. It is taken in at the inbox with no
-type checked (internal is trusted) and checked against the mrepo's API, queued in `request/pending/default`, moved one at a time
+type checked and checked against the mrepo's API, queued in `request/pending/default`, moved one at a time
 into `request/execute`, then into `request/done`, and sent back through the
 outbox (`haicc/outbox`). The module also holds the records, the boxes, logging, following,
 and the mrepo's storage setting. The runtime runs it, one pass at a time.
