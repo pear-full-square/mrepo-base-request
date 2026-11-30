@@ -4,7 +4,7 @@ import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
 import { record, pathOf } from 'mycelium-topic-folder'
-import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -323,7 +323,7 @@ test('laid: one rule, a package\'s setup as it crosses in: runtime config from t
   t.alike(laying(files, clock).map(([p, b]) => [p, b.toString()]), Object.entries(out).map(([p, b]) => [p, b.toString()]), 'the same clock: the same records')
 })
 
-test('the runtime layer\'s topics; the identity; the runtime\'s data reads the service state\'s latest (mycelium-topic-folder\'s latest)', async (t) => {
+test('the runtime layer\'s topics; the identity; the packages manifest; the runtime\'s data reads the service state\'s latest (mycelium-topic-folder\'s latest)', async (t) => {
   t.alike([IDENTITY, SERVICE_STATE, IDENTITY_TYPE], ['/runtime/identity', '/runtime/service-state', 'haiccing/base-package-runtime/identity'], 'the runtime layer\'s topics, named once')
   const id = identityRecord('swarm-1/peer-1', 1762732800000)
   t.alike(id, { topic: '/runtime/identity', key: null, offset: 1762732800000, timestamp: '2025-11-10T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-runtime/identity' }, value: { uri: 'swarm-1/peer-1' } }, 'the identity: its offset and timestamp both at')
@@ -339,6 +339,9 @@ test('the runtime layer\'s topics; the identity; the runtime\'s data reads the s
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null)
   }
   t.alike(await runtimeData({ repo, protocols: { p: {} } }), { service: { state: 'initialised' }, protocols: { p: {} } }, 'the runtime\'s data: the service state, its topic\'s latest value; the protocols loaded; nothing of activation')
+  t.is(await manifestOf(repo), null, 'no packages manifest: none')
+  files['/packages/manifest/1795312345700.json'] = record(MANIFEST, MANIFEST_TYPE, { packages: [{ name: 'haiccing/base-package-runtime', sha256: 'x', id: null, entries: ['protocol'], addons: [] }], sources: [], store: '/w/packages' }, 1795312345700)
+  t.alike([MANIFEST, (await manifestOf(repo)).packages.map(p => p.name)], ['/packages/manifest', ['haiccing/base-package-runtime']], 'the packages manifest: its topic\'s latest value')
   delete files['/runtime/service-state/1795312345678.json']; delete files['/runtime/service-state/1795312345690.json']
   t.is((await runtimeData({ repo })).service, null, 'no service: none')
 })

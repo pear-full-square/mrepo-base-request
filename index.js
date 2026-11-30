@@ -30,7 +30,7 @@
 // A request keeps its name through its moves; a restart finishes a move half
 // done (in both: the old place cleared). The boxes (lib/boxes.js) are layers.
 import { post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX } from './lib/boxes.js'
-import { requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
+import { requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
 import { FLAGS, LAYER, NONE, typed, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites } from './lib/flags.js'
 import { layer, AUTHOR, STREAMS, declarationOf } from './lib/layer.js'
 import { nameOf, latest } from 'mycelium-topic-folder'
@@ -48,7 +48,7 @@ import { asked, filled, understood, unread, noted, measured, returned, isReturne
 import { wrapped, opened, handed, needed } from './lib/attachment.js'
 
 export { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS, wrapped, opened, handed, needed }
-export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines }
+export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines }
 
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'

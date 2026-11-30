@@ -39,7 +39,9 @@ setting.
   and timestamp both `at`), `SERVICE_STATE` (`/runtime/service-state`,
   `{ state }`, where the mrepo has a service) and `HOOKS`
   (`/runtime/hooks`, below); `runtimeData` reads the service state's
-  latest. Their types are the runtime package's
+  latest. The packages layer's, `MANIFEST` (`/packages/manifest`, a
+  `package-manifest`, `MANIFEST_TYPE`, appended by the boot's `place`):
+  `manifestOf(reader)`, its latest value, what every reader of it reads. Their types are the runtime package's
   (`haiccing/base-package-runtime`, `types/`: `record`, `request`): the
   record and the request are made here by code made for them, with no
   schema at runtime; that they are their types' is checked at build

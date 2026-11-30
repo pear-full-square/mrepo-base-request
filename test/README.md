@@ -28,7 +28,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - the log: three levels of detail, info without asking; an error and a warning always
 - a record: a data container, its value's type in its headers; around a request, requestRecord; a continuation
 - laid: one rule, a package's setup as it crosses in: runtime config from the last package only; a laid record at any position stamped by the clock; the hook files one record; the rest as they are
-- the runtime layer's topics; the identity; the runtime's data reads the service state's latest (mycelium-topic-folder's latest)
+- the runtime layer's topics; the identity; the packages manifest; the runtime's data reads the service state's latest (mycelium-topic-folder's latest)
 - check: an internal request, the mrepo's own: any layer, an action its config does not name; an action that names its states still by them
 
 ## `pass.test.js`
