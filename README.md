@@ -41,8 +41,10 @@ setting.
   of a topic, `next(topic, valueType, value, after)`, its offset now or
   the latest's plus one; the latest, `latest(reader, topic)`, the highest
   13-digit name in its folder, parsed, or none: a setting is its topic's
-  latest record, one record per topic per request (an action's puts are
-  not read back before its commit). The runtime layer's topics, named
+  latest record. (Its offset from the last committed record limits a
+  topic to one record per request; withdrawn as a rule, `next` changes
+  with the second part: `base-docs-avro`, "Offsets independent of
+  commits".) The runtime layer's topics, named
   here: `IDENTITY` (`/runtime/identity`, `{ uri }`, the mrepo's own
   unique URI, written at deploy by `identityRecord(uri, at)`, its offset
   and timestamp both `at`) and `SERVICE_STATE`
