@@ -12,17 +12,18 @@ module's test fails for a folder not listed).
 
 - [log](log/)
 - [layer](layer/)
-- [container](container/)
-- [help](help/)
-- [feedback](feedback/)
 - [physical](physical/)
+
+`help`, `feedback` (rewrites) and `container` (an option on a deploy)
+come back with the help, haici and container packages, when they are
+brought over; none is here until then.
 
 ## A declaration
 
 - `kind`: `modifier` (how the request is handled: its log), `option`
-  (what an action is asked to do differently: a layer, a
-  container), `rewrite` (the command it is on becomes another before
-  the door: the door checks the rewritten one).
+  (what an action is asked to do differently: a layer), `rewrite` (the
+  command it is on becomes another before the door: the door checks the
+  rewritten one; none here now).
 - `scope`: `chain` (holds down a chain until changed: a command sent on
   takes it with it), `step` (the step it is written on), `last` (the
   last command of a chain only: a rewrite).
