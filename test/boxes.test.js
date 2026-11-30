@@ -3,7 +3,7 @@ import fs, { mkdtempSync, rmSync, writeFileSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, nativeBackend, openRepo, writer } from 'mycelium-git'
-import { post, inboxFolder, inboxOf, outboxOf, hasInbox, layer, record, setting, gitdirOf, isWork, arriving, drop, nameOf, AUTHOR, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, STREAMS } from '../index.js'
+import { post, inboxFolder, inboxOf, outboxOf, hasInbox, layer, requestRecord, setting, gitdirOf, isWork, arriving, drop, nameOf, AUTHOR, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, STREAMS } from '../index.js'
 
 async function ctxOn (work, backend) {
   await backend.init()
@@ -44,12 +44,12 @@ for (const engine of ['p2p-git', 'native']) {
       const ctx = await ctxOn(work, engine === 'native' ? nativeBackend(gitdir) : p2pgitBackend(gitdir, { fs }))
       const box = () => layer(ctx, INBOX_LAYER)
       const a = 1795312345678
-      t.alike(await post(ctx, record(INBOX, { a: 1 }, a)), [nameOf(a)], 'a record, its commit added, its name its offset')
+      t.alike(await post(ctx, requestRecord(INBOX, { a: 1 }, a)), [nameOf(a)], 'a record, its commit added, its name its offset')
       t.alike(await box().list(), ['1795312345678'])
       t.alike((await box().read(nameOf(a))).value, { a: 1 })
       t.ok(await ctx.repo.find('/haicc/inbox/17953/179531/1795312345678.json'), 'a streaming layer: in its buckets')
-      t.alike(await post(ctx, record(INBOX, { a: 1 }, a)), [], 'the same offset again: nothing')
-      const [given] = await post(ctx, record(INBOX, { n: 0 }))
+      t.alike(await post(ctx, requestRecord(INBOX, { a: 1 }, a)), [], 'the same offset again: nothing')
+      const [given] = await post(ctx, requestRecord(INBOX, { n: 0 }))
       t.is((await box().read(given)).offset, Number(given), 'a record with no offset: given one, stamped on it')
       // dropped as everyone drops a record: its offset given as it arrives
       const f = drop(join(work, 'mrepos', 'host'), { b: 2 })

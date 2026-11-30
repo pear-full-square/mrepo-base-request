@@ -4,8 +4,8 @@ The mrepo request protocol: it takes requests in from the inbox and moves
 them through pending, execute and done.
 
 The inbox and the outbox are the `haicc` plane's, `haicc/inbox` and
-`haicc/outbox`. A request arrives in a record. It is checked at the inbox against its
-declared types and the mrepo's API, queued in `request/pending/default`, moved one at a time
+`haicc/outbox`. A request arrives in a record. It is taken in at the inbox with no
+type checked and checked against the mrepo's API, queued in `request/pending/default`, moved one at a time
 into `request/execute`, then into `request/done`, and sent back through the
 outbox (`haicc/outbox`). The module also holds the records, the boxes, logging, following,
 and the mrepo's storage setting. The runtime runs it, one pass at a time.
@@ -20,20 +20,39 @@ and the mrepo's storage setting. The runtime runs it, one pass at a time.
 
 The mrepo request protocol, base variant: a repository's inbox taken in,
 each record
-validated by its types and against its API, placed in
+taken as it is written and validated against its API, placed in
 `request/pending/default`; the next request moved into `request/execute`; a
 returned one copied into `request/done` and answered. One pass at a time,
 over data states, run by the repository's runtime (`mrepo-base-runtime`).
 Also the records, the boxes and the local dispatcher, and the repository's
 setting.
 
-- **A record around a request**, one level (`lib/record.js`, `record`):
-  the transport's envelope, `topic`, `key`, `offset`, `timestamp`
-  (a time as JSON holds one, ISO 8601), `headers` (empty for now), and its value, the request;
-  each hand-over a new record, its topic the new place, around the same
-  request. Their types are the runtime package's
-  (`haiccing/base-package-runtime`, `types/`: `record`, `request`),
-  named here by their URIs (`TYPES`).
+- **A record, a data container naming its content's type**
+  (`lib/record.js`, `record(topic, valueType, value, offset, key)`):
+  where it is (`topic`, `offset`), when it was made (`timestamp`, a time
+  as JSON holds one, ISO 8601), its payload (`key`, `value`) described by
+  its `headers`, its value's type there by URI (`headers.valueType`).
+  Around a request, one level, `requestRecord(topic, request, offset,
+  key)`, the request's type's URI in one place (`REQUEST`); each
+  hand-over a new record, its topic the new place, around the same
+  request.
+- **A topic's records** (`lib/record.js`): a record a file under its
+  offset, `pathOf(topic, offset)`, `<topic>/<13 digits>.json`; the next
+  of a topic, `next(topic, valueType, value, after)`, its offset now or
+  the latest's plus one; the latest, `latest(reader, topic)`, the highest
+  13-digit name in its folder, parsed, or none: a setting is its topic's
+  latest record, one record per topic per request (an action's puts are
+  not read back before its commit). The runtime layer's topics, named
+  here: `IDENTITY` (`/runtime/identity`, `{ uri }`, the mrepo's own
+  unique URI, written at deploy by `identityRecord(uri, at)`, its offset
+  and timestamp both `at`) and `SERVICE_STATE`
+  (`/runtime/service-state`, `{ state }`, where the mrepo has a
+  service); `runtimeData` reads the service state's latest. Their types are the runtime package's
+  (`haiccing/base-package-runtime`, `types/`: `record`, `request`): the
+  record and the request are made here by code made for them, with no
+  schema at runtime; that they are their types' is checked at build
+  time, in the runtime package's `types` test, by compatibility
+  (`base-docs-avro`, "Build time and runtime apart").
 - **A request is self-contained** (`lib/request.js`): its `command`, the
   line as typed; who asked and where its answer goes its own (`from`,
   `to`, `reply`), whatever carries it; its `number`, given as it is
@@ -123,9 +142,9 @@ setting.
   (`mrepo-base-xpath`'s `query`, its result iterated): only the folders from the
   pointer's on are touched. An inbox that declares no structure is a
   folder, no inbox: said.
-- **A queue beside an mrepo** (`queueOf`, `keyed`): a component's side
-  boxes, records taken and removed, under a key of the exchange's own:
-  no stream.
+- **A queue beside an mrepo** (`queueOf`, `keyed(topic, valueType,
+  value, key)`): a component's side boxes, records taken and removed,
+  under a key of the exchange's own: no stream.
 - **Logs and following**: `logger(detail)` (`log(level, event, line)`: an
   entry the request type's, `time`, `level`, `event`, and what happened,
   a line;
@@ -202,11 +221,15 @@ setting.
   in their URI. Read as one URI, for a query: its parts joined
   (`joined`). The URI functions are `mycelium-uri`'s, offered here too:
   `relative`, `segmented`, `joined`, `positionOf`, `slashed`.
-- **Checked by its types at the inbox** (`wrong(ctx, record)`): the
-  record without its value and the request, each checked by the types
-  the mrepo holds, its `avro` layer's, as the runtime read them
-  (`ctx.types`, `valid(uri, value)`), strict; what is wrong said, where.
-  Its types not held: nothing is taken in.
+- **No type checked at the inbox** (`base-docs-avro`, "Internal is
+  trusted"): every writer into it is trusted, writing by the types, so
+  a record is taken in as it is written; nothing is checked by a type
+  where it is read, and no type is needed to take it in. What cannot be
+  taken in at all, a record that does not read (`not a record: <why>`)
+  or one that holds no request (`not a record around a request: no
+  value in it`), is refused: returned failed as what stands for it
+  (`unread`), the error inside, in `request/done` (`base-docs-hdlc`,
+  "Single concern": an exception path never holds the work up).
 - **One way into pending** (`admit(ctx, request, { origin })`): the
   inbox's requests and internal ones (`internal(ctx, command)`, the
   mrepo's own, a line or its words) pass the same handler, validated by
@@ -229,8 +252,8 @@ setting.
   completed request is picked up from the linked mrepo's outbox and
   pushed on this mrepo's inbox by the runtime (`mrepo-base-runtime`, the
   way back); the intake admits it as its parent's continuation, queued,
-  the pointer moved with it, checked by its types (`wrong`) as any
-  record from the inbox but not by an API, not numbered. A job's: its
+  the pointer moved with it, no type checked, as any record from the
+  inbox, and not checked by an API, not numbered. A job's: its
   output queued into pending by the runtime as the job's promise ends
   (`mrepo-base-execute`'s `park`), under the offset it reserved, its key
   that offset. That queue (`ctx.responses`, in the runtime's memory) is
