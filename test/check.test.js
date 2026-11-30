@@ -3,7 +3,8 @@ import { readdirSync, mkdtempSync, rmSync } from 'bare-fs'
 import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
-import { check, matches, missing, hookOf, parse, words, record, requestRecord, REQUEST, pathOf, next, latest, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, runtimeData, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { record, pathOf } from 'mycelium-topic-folder'
+import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -14,10 +15,7 @@ const protocols = {
   rest: { actions: { get: { uris: ['**'] }, put: { uris: ['<name>/**'] }, delete: { uris: ['<name>/**'] } } },
   help: { actions: { get: { uris: ['.'] } } }
 }
-// the active ones: service and help always; rest once the service is started
-// (as hooks on boot, start and stop would have it)
-const activeAt = state => Object.fromEntries(['service', 'help', ...(state === 'started' ? ['rest'] : [])].map(n => [n, protocols[n]]))
-const at = state => ({ service: { state }, protocols, active: activeAt(state) })
+const at = state => ({ service: { state }, protocols })
 // its fourth: a document, the rest put's argument (JSON text)
 // (a form as the mrepo holds it: its URI given here from the root, as one
 // string, made its segments: the prefix main, then the rest)
@@ -59,9 +57,8 @@ test('missing: what an action\'s config asks for and the request does not give',
   t.is(missing({ uris: ['**'] }, ['main', '.'], []), null, 'no target asked for: the position itself will do')
   t.is(missing(undefined, ['main', '.'], []), null, 'no config: nothing asked')
   const p = { boot: { actions: { deploy } } }
-  const open = { service: null, protocols: p, active: p }
+  const open = { service: null, protocols: p }
   t.is(check({ protocol: 'boot', action: 'deploy', uri: ['main', '.'] }, open), 'missing argument: target', 'said before the URI is said not offered')
-  t.is(check({ protocol: 'boot', action: 'deploy', uri: ['main', '.'] }, { ...open, active: {} }), 'missing argument: target', 'and before the protocol is said not active')
   t.is(check({ protocol: 'boot', action: 'deploy', uri: ['main', 'host'] }, open), 'missing argument: package')
   t.is(check({ protocol: 'boot', action: 'deploy', uri: ['main', 'host'], args: ['x'] }, open), null)
   t.is(check({ protocol: 'boot', action: 'deploy', uri: ['main', '.'] }, open, { internal: true }), 'missing argument: target', 'the mrepo\'s own too')
@@ -92,19 +89,14 @@ test('check: canonical, loaded, offered there', (t) => {
   t.is(check(req('rest', 'get', 'packages'), at('started')), 'not offered: rest get at packages', 'not in main: nothing outside it is offered')
   t.is(check(req('rest', 'get', '.'), at('started')), 'not offered: rest get at .', 'the root neither')
   t.is(check(req('rest', 'post', 'main/x.json', 1), at('started')), 'no action: rest post (delete, get, put)', 'an action that is not there: said with those that are')
-  t.is(check(req('other', 'get', 'main'), at('started')), 'no protocol: other (help, rest, service)', 'a protocol that is not loaded: said with the active ones')
+  t.is(check(req('other', 'get', 'main'), at('started')), 'no protocol: other (help, rest, service)', 'a protocol that is not loaded: said with those loaded')
   t.is(check(null, at('started')), 'not a request')
 })
 
-test('check: nothing is active by default; a request from outside only for an active protocol', (t) => {
-  t.is(check(req('rest', 'get', 'main'), { service: null, protocols, active: {} }), 'not now: rest get (rest is not active)', 'loaded, not active: not from outside; no service')
-  t.is(check(req('rest', 'get', 'main'), { service: null, protocols }), 'not now: rest get (rest is not active)', 'no protocols layer at all: nothing active')
-  t.is(check(req('rest', 'get', 'main'), { service: null, protocols, active: { rest: protocols.rest } }), null, 'activated (a boot hook): accepted, without any service')
-  t.is(check(req('help', 'get', 'main'), at('booted')), null, 'active from boot: open whatever the service\'s state')
+test('check: nothing of activation, no gate for now: every protocol loaded can be requested from outside, its states where its action names them', (t) => {
+  t.is(check(req('rest', 'get', 'main'), { service: null, protocols }), null, 'loaded: accepted, no service')
+  t.is(check(req('rest', 'get', 'main'), at('booted')), null, 'whatever the service\'s state, where the action names none')
   t.is(check(req('help', 'get', 'main'), at('started')), null)
-  t.is(check(req('rest', 'get', 'main'), at('booted')), 'not now: rest get (rest is not active; the service is booted)', 'behind the service\'s door: activated by its start')
-  t.is(check(req('rest', 'get', 'main'), at('initialised')), 'not now: rest get (rest is not active; the service is initialised)')
-  t.is(check(req('rest', 'get', 'main'), at('started')), null, 'started: active')
 })
 
 test('check: the service\'s own actions, each in its state', (t) => {
@@ -117,22 +109,27 @@ test('check: the service\'s own actions, each in its state', (t) => {
   t.is(check(req('service', 'start', 'main/host'), at('initialised')), 'not offered: service start at host')
 })
 
-test('check at the inbox: neither the activation nor the state (the queue may change them first)', (t) => {
+test('check at the inbox: not the state (the queue may change it first)', (t) => {
   const inbox = { state: false }
   t.is(check(req('service', 'start', 'main'), at('booted'), inbox), null, 'start behind a queued initialise')
-  t.is(check(req('rest', 'put', 'main/x.json', 1), at('booted'), inbox), null, 'loaded and offered there; not active yet: not checked until it executes')
+  t.is(check(req('rest', 'put', 'main/x.json', 1), at('booted'), inbox), null, 'loaded and offered there')
   t.is(check(req('rest', 'put', 'main', 1), at('initialised'), inbox), 'not offered: rest put at .', 'not offered there: refused at once')
   t.is(check(req('service', 'fly', 'main'), at('booted'), inbox), 'no action: service fly (initialise, shutdown, start, stop)')
-  t.is(check(req('other', 'get', 'main'), at('booted'), inbox), 'no protocol: other (help, service)', 'not loaded: refused at once')
+  t.is(check(req('other', 'get', 'main'), at('booted'), inbox), 'no protocol: other (help, rest, service)', 'not loaded: refused at once')
 })
 
-test('hooks: a file a transition, its lines simple commands; a script\'s lines, split as the shell splits them', async (t) => {
-  const files = { '/runtime/hooks/boot.haicc': Buffer.from('protocol/activate . info\ninfo/extract\n') }
-  const reader = { find: async p => files[p] ?? null }
-  t.is(await hookOf(reader, 'boot'), 'protocol/activate . info\ninfo/extract\n', 'its text')
+test('hooks: the hooks topic\'s latest record, a hook a transition, its lines simple commands; a script\'s lines, split as the shell splits them', async (t) => {
+  const rec = hooksRecord({ boot: 'protocol/activate . info\ninfo/extract\n' }, 1795312345678)
+  t.alike([rec.topic, rec.offset, rec.timestamp, rec.headers.valueType, rec.value], [HOOKS, 1795312345678, new Date(1795312345678).toISOString(), 'haiccing/base-package-runtime/hooks', { hooks: { boot: { text: 'protocol/activate . info\ninfo/extract\n' } } }], 'one record, the document of the hooks by transition, each { text }; its offset and timestamp the same time')
+  const files = { [pathOf(HOOKS, 1795312345600)]: hooksRecord({ boot: 'old' }, 1795312345600), [pathOf(HOOKS, rec.offset)]: rec }
+  const reader = { select: async u => (u === `${HOOKS}/*` ? Object.keys(files).map(p => [p]) : []), read: async p => Buffer.from(JSON.stringify(files[p])) }
+  t.is(await hookOf(reader, 'boot'), 'protocol/activate . info\ninfo/extract\n', 'its text, from the latest')
   t.is(await hookOf(reader, 'stop'), null, 'none dropped in: none')
-  t.is(await hookOf({ read: async p => { if (!files[p]) throw new Error('none'); return files[p] } }, 'boot'), 'protocol/activate . info\ninfo/extract\n', 'read from the repository the same')
+  t.is(await hookOf({ select: async () => [], read: async () => null }, 'boot'), null, 'no hooks topic: none')
+  files[pathOf(HOOKS, 1795312345999)] = { ...rec, offset: 1795312345999, value: null }
+  t.is(await hookOf(reader, 'boot'), null, 'a tombstone: none')
   await t.exception(hookOf(reader, 'reboot'), /not a transition: reboot \(boot, commission, initialise, start, stop, shutdown, decommission\)/)
+  t.alike([hookFileOf('runtime/hooks/boot.haicc'), hookFileOf('runtime/hooks/x/boot.haicc'), hookFileOf('runtime/hooks/boot.txt')], ['boot', null, null], 'a hook file of a package: its transition')
   t.alike(parse('# a comment\n\nservice/initialise\n  service/start  ').map(l => [l.n, l.words]), [[3, ['service/initialise']], [4, ['service/start']]], 'blank lines and comments skipped, each line its number')
   t.alike(words(`crud/create a '{"n":1}'`), ['crud/create', 'a', '{"n":1}'], 'a quoted part one word')
   t.exception(() => parse('# only a comment'), /missing argument: script/)
@@ -205,18 +202,18 @@ test('flags: written after a command\'s URI, that step\'s; -- says where what fo
   t.alike(sorted({ layer: 'request/done' }), { flags: { layer: 'request/done' }, ignored: [] })
   t.is(sorted({ layer: true }).ignored[0].why, 'layer=: not a value it takes')
   // the enumeration: one that is not there, or a value its flag does not take, is ignored, and said
-  t.alike(Object.keys(FLAGS), ['log', 'layer', 'container', 'help', 'feedback', 'physical'])
+  t.alike(Object.keys(FLAGS), ['log', 'layer', 'physical'])
   t.alike([modeOf({}), modeOf(undefined), modeOf({ physical: true }), modeOf({ physical: 'yes' })], ['logical', 'logical', 'physical', 'logical'], 'how a URI is read: logical when nothing is said; physical where its flag is written, as it stands alone')
   t.alike(sorted({ log: 'verbose' }), { flags: { log: 'verbose' }, ignored: [] })
   const s = sorted({ log: 'loud', nope: true, other: 'x' })
   t.alike(s.flags, {}, 'ignored')
-  t.alike(s.ignored.map(i => i.why), ['log=loud: not one of info, verbose, debug', 'no flag: nope (container, feedback, help, layer, log, physical)', 'no flag: other (container, feedback, help, layer, log, physical)'])
+  t.alike(s.ignored.map(i => i.why), ['log=loud: not one of info, verbose, debug', 'no flag: nope (layer, log, physical)', 'no flag: other (layer, log, physical)'])
   t.alike(sorted({ log: true }).ignored.map(i => i.why), ['log=: not one of info, verbose, debug'], 'a flag that takes a value, written alone')
   t.alike(sorted(undefined), { flags: {}, ignored: [] })
   // in a form: a record, a field each flag there is, each its own type
-  t.alike(NONE, { log: null, layer: null, container: false, help: false, feedback: null, physical: false }, 'none written: one that stands alone false, one that takes a value null')
+  t.alike(NONE, { log: null, layer: null, physical: false }, 'none written: one that stands alone false, one that takes a value null')
   t.alike(typed({ log: 'debug', physical: true }), { ...NONE, log: 'debug', physical: true }, 'those written, each its type')
-  t.alike([sorted(NONE), chained(typed({ log: 'debug' })), rewrites(typed({ help: true })).map(([f]) => f), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, ['help'], 'request', 'logical'], 'read the same as written: null and false are not written')
+  t.alike([sorted(NONE), chained(typed({ log: 'debug' })), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, 'request', 'logical'], 'read the same as written: null and false are not written')
 })
 
 test('the flag unit: a folder a flag, each listed, its declaration; what holds down a chain; strict: what keeps a command from being run', (t) => {
@@ -224,51 +221,29 @@ test('the flag unit: a folder a flag, each listed, its declaration; what holds d
   const folders = readdirSync(here, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
   t.alike(Object.keys(FLAGS).sort(), folders, 'every folder of flags/ listed, each listed one a folder')
   for (const [name, f] of Object.entries(FLAGS)) {
-    t.ok(['modifier', 'option', 'rewrite'].includes(f.kind) && ['chain', 'step', 'last'].includes(f.scope), `${name}: its kind and its scope`)
+    t.ok(['modifier', 'option'].includes(f.kind) && ['chain', 'step'].includes(f.scope), `${name}: its kind and its scope`)
     t.ok(f.values === null || Array.isArray(f.values) || f.values instanceof RegExp, `${name}: its values, a list, a pattern or none`)
-    if (f.kind === 'rewrite') t.ok(typeof f.protocol === 'string' && typeof f.rewrite === 'function', `${name}: a rewrite names its protocol and how it rewrites`)
   }
-  t.alike(chained({ log: 'debug', help: true, layer: 'request', nope: true }), { log: 'debug', layer: 'request', nope: true }, 'held down a chain: all but a step\'s or the last command\'s (one there is none of: carried, said where it arrives)')
-  t.alike(rewrites({ log: 'debug', help: true }).map(([flag]) => flag), ['help'])
-  // help: the command it is on becomes help/annotate at the same URI, before the door
-  const both = { crud: { actions: { read: { uris: ['**'] } } }, help: { default: 'annotate', actions: { annotate: { uris: ['**'], args: ['command'] } } } }
-  const help = read(['crud/read', 'swarms', 'x', '--flags', 'help', 'log=debug'], both, STANDING)
-  t.alike([help.protocol, help.action, help.uri, help.args, help.flags], ['help', 'annotate', ['main', 'swarms'], ['crud/read', 'x'], { log: 'debug' }], 'help/annotate at its URI, its arguments the command\'s <protocol>/<action> and its own; its flag gone, the others kept')
-  t.is(check(help, { service: null, protocols: both, active: { help: {} } }), null, 'the door checks the rewritten command')
+  t.alike(chained({ log: 'debug', layer: 'request', nope: true }), { log: 'debug', layer: 'request', nope: true }, 'held down a chain (one there is none of: carried, said where it arrives)')
   // strict: nothing of the command run, said why
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (container, feedback, help, layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'help=yes'], both, STANDING), both), ['help takes no value'], 'a value its flag does not take')
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'help'], { crud: both.crud }, STANDING), { crud: both.crud }), ['help: no protocol help here'], 'a rewrite whose protocol is not here: not rewritten, said')
+  const both = { crud: { actions: { read: { uris: ['**'] } } } }
+  t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
+  t.alike(problems(read(['crud/read', 'x', '--flags', 'physical=yes'], both, STANDING), both), ['physical takes no value'], 'a value its flag does not take')
   const haicc = { ...both, haicc: { default: 'goto', actions: { goto: { command: true, uris: ['**'] } } } }
-  t.alike(problems(read(['haicc', 'host', '--flags', 'help', '--', 'crud/read', 'x'], haicc, STANDING), haicc), ['help: on the last command only (it rewrites the command it is on)'], 'a rewrite on a command that passes on: not the last')
-  t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'help'], haicc, STANDING).args, ['crud/read', 'x', '--flags', 'help'], 'written after the last command\'s URI: that command\'s, passed on as written')
+  t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'log=debug'], haicc, STANDING).args, ['crud/read', 'x', '--flags', 'log=debug'], 'written after the last command\'s URI: that command\'s, passed on as written')
   t.alike(problems(read(['crud/read', 'x', '--flags', 'log=debug'], both, STANDING), both), [], 'nothing in the way')
-  // feedback: a rewrite, last, a tail: every word after it its text; the command becomes haici/feedback at the same URI
-  const fb = { ...both, haici: { default: 'feedback', actions: { feedback: { uris: ['**'], args: ['text', 'command', 'arguments?'] } } } }
-  t.ok(FLAGS.feedback.tail === true && FLAGS.feedback.kind === 'rewrite' && FLAGS.feedback.scope === 'last' && FLAGS.feedback.protocol === 'haici', 'feedback: a rewrite, last, a tail, its protocol haici')
-  const f = read(['crud/read', 'swarms', 'x', '--flags', 'log=debug', 'feedback', 'the', 'list', 'is', 'empty'], fb, STANDING)
-  t.alike([f.protocol, f.action, f.uri, f.args, f.flags], ['haici', 'feedback', ['main', 'swarms'], ['the list is empty', 'crud/read', 'x'], { log: 'debug' }], 'haici/feedback at its URI, its arguments the text, then the command\'s <protocol>/<action> and its own; the flags before it kept')
-  t.is(check(f, { service: null, protocols: fb, active: { haici: {} } }), null, 'the door checks the rewritten command')
-  t.alike(read(['crud/read', 'x', '--flags', 'feedback', 'a', '--', 'b', '--flags', 'nope', 'c=d'], fb, STANDING).args, ['a -- b --flags nope c=d', 'crud/read'], 'the tail: every word after it its text, a -- and words that look like flags too')
-  t.alike(read(['crud/read', 'x', '--flags', 'feedback=first', 'and', 'more'], fb, STANDING).args[0], 'first and more', 'written feedback=<word>: that word the text\'s first')
-  t.alike(read(['crud/read', 'x', '--flags', 'help', 'feedback', 'y'], fb, STANDING).flags, { help: true, feedback: 'y' }, 'the flags before it its list\'s (two rewrites: neither applied)')
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'feedback'], fb, STANDING), fb), ['feedback: its text follows it (--flags feedback <text>)'], 'no text after it: not run, said')
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'help', 'feedback', 'y'], fb, STANDING), fb), ['one rewrite at a time: help, feedback'], 'two rewrites: not run')
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'feedback', 'y'], both, STANDING), both), ['feedback: no protocol haici here'], 'its protocol not here: not rewritten, said')
-  const fbh = { ...fb, haicc: haicc.haicc }
-  const on = read(['haicc', 'host', '--flags', 'feedback', 'y', 'z', '--', 'crud/read', 'x'], fbh, STANDING)
-  t.alike([on.args, problems(on, fbh)], [['crud/read', 'x'], ['feedback: on the last command only (it rewrites the command it is on)']], 'on a command that passes on: its -- closes it, the next command follows; not the last, not run')
-  t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'feedback', 'y'], fbh, STANDING).args, ['crud/read', 'x', '--flags', 'feedback', 'y'], 'written after the last command\'s URI: that command\'s, passed on as written')
+  // help, feedback (rewrites, and their checks; feedback a tail) and
+  // container come back with the help, haici and container packages
 })
 
 test('a command sent on: the flags in force written into its line, those that hold down a chain', (t) => {
   const haicc = { haicc: { default: 'goto', actions: { goto: { command: true } } } }
-  const held = { ...NONE, log: 'debug', physical: true, help: true }
-  t.alike(carrying(['crud/read', 'x', 'y'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', '--', 'y'], 'a list of its own after its URI, closed; a rewrite, the last command\'s, not taken')
+  const held = { ...NONE, log: 'debug', physical: true }
+  t.alike(carrying(['crud/read', 'x', 'y'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', '--', 'y'], 'a list of its own after its URI, closed')
   t.alike(carrying(['crud/read'], held), ['crud/read', '--flags', 'log=debug', 'physical', '--'], 'no URI written: after its first word')
-  t.alike(carrying(['crud/read', 'x', '--flags', 'log=verbose', 'feedback', 'too', 'slow'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', 'log=verbose', 'feedback', 'too', 'slow'], 'its own list: at its head, what it writes itself after')
+  t.alike(carrying(['crud/read', 'x', '--flags', 'log=verbose', 'layer=request'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', 'log=verbose', 'layer=request'], 'its own list: at its head, what it writes itself after')
   t.alike(read(carrying(['crud/read', 'x', '--flags', 'log=verbose'], held), {}, STANDING).flags, { log: 'verbose', physical: true }, 'and what it writes itself holds')
-  t.alike(carrying(['haicc', 'host', 'crud/read', 'x', '--flags', 'help'], held, haicc), ['haicc', 'host', '--flags', 'log=debug', 'physical', '--', 'crud/read', 'x', '--flags', 'help'], 'a command that passes on: its own step\'s list, the next command\'s left as written')
+  t.alike(carrying(['haicc', 'host', 'crud/read', 'x', '--flags', 'log=verbose'], held, haicc), ['haicc', 'host', '--flags', 'log=debug', 'physical', '--', 'crud/read', 'x', '--flags', 'log=verbose'], 'a command that passes on: its own step\'s list, the next command\'s left as written')
   t.alike(carrying(['crud/read', 'x'], NONE), ['crud/read', 'x'], 'none in force: as it was')
 })
 
@@ -298,10 +273,7 @@ test('a record: a data container, its value\'s type in its headers; around a req
   t.alike([rec.topic, rec.key, rec.offset, rec.headers, rec.value], ['/haicc/inbox', null, 1795312345678, { valueType: 'haiccing/base-package-runtime/request' }, request], 'the offset: a number, the milliseconds when it arrived; its headers naming its value\'s type; one level, the request inside')
   t.is(REQUEST, 'haiccing/base-package-runtime/request', 'the request\'s type, by its URI, in one place')
   t.is(new Date(rec.timestamp).toISOString(), rec.timestamp, 'when it was made: a time as JSON holds one')
-  t.alike(record('/x', 'avro/long', 1).headers, { valueType: 'avro/long' }, 'any value, its type named')
-  t.is(record('/x', 'avro/long', 1).offset, null, 'not arrived yet: none')
   t.is(requestRecord('/host/request/pending/default', request, 1795400000000, '1795312345678').key, '1795312345678', 'from elsewhere: its own offset here, the other\'s its key')
-  t.ok(tick() < tick(), 'a clock in one process: never two the same')
   // a continuation: beside an output, a script for who asked to go on with
   const script = continuationOf('haicc "$HAICC_AT" service/initialise\n', 'host')
   t.alike(script, { at: 'host', script: 'haicc "$HAICC_AT" service/initialise\n' }, 'a continuation: the position it is run for, its script, shell text')
@@ -309,15 +281,28 @@ test('a record: a data container, its value\'s type in its headers; around a req
   t.exception(() => continuationOf('x'.repeat(CEILING + 1)), /not a continuation: 65537 bytes \(at most 65536\)/, 'at most CEILING bytes')
   t.exception(() => continuationOf('  \n'), /its script, shell text/, 'an empty script: none')
   t.exception(() => continuationOf([['service/start']]), /its script, shell text/, 'a list of commands: the form of before, refused')
-  t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (container, feedback, help, layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
+  t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
 })
 
-test('a topic\'s records: where one is, the next, the latest; the identity; the runtime\'s data reads the service state\'s latest', async (t) => {
-  t.is(pathOf(SERVICE_STATE, 1795312345678), '/runtime/service-state/1795312345678.json', 'a record under its offset, 13 digits')
+test('laid: one rule, a package\'s setup as it crosses in: runtime config from the last package only; a laid record at any position stamped by the clock; the hook files one record; the rest as they are', (t) => {
+  t.alike(['runtime/hooks/boot.haicc', 'runtime/service-state/first.json', 'avro/registry/link/first.json', 'links/first.json', 'runtime/.layer.json', 'links/.layer.json', 'avro/variants/main.json', 'main/.layer.json'].map(isRuntimeConfig), [true, true, true, true, false, false, false, false], 'runtime config: runtime/, avro/registry/, the links\' index; not a layer\'s own config, not a variant')
+  const laidOf = (topic, valueType, value) => Buffer.from(JSON.stringify({ topic, key: null, offset: null, timestamp: '2026-11-30T00:00:00.000Z', headers: { valueType }, value }))
+  const link = laidOf('/avro/registry/link', 'haiccing/base-package-runtime/link', { uri: 'local/avro-registry' })
+  t.is(laidRecord('avro/registry/link/first.json', link).value.uri, 'local/avro-registry', 'a laid record, at any position')
+  t.alike([laidRecord('a.json', Buffer.from('{"topic":"/a","offset":1,"headers":{"valueType":"x"}}')), laidRecord('a.json', Buffer.from('not json')), laidRecord('a.haicc', link)], [null, null, null], 'an offset given already, not JSON, not .json: none')
+  let at = 1762732800000
+  const clock = () => at++
+  const files = [['runtime/hooks/start.haicc', Buffer.from('protocol/activate . boot\n')], ['avro/registry/link/first.json', link], ['runtime/hooks/boot.haicc', Buffer.from('protocol/activate . info\n')], ['avro/variants/runtime/hooks.json', Buffer.from('{"type":"x"}')]]
+  const out = Object.fromEntries(laying(files, clock))
+  t.alike(Object.keys(out), ['avro/registry/link/1762732800000.json', 'avro/variants/runtime/hooks.json', 'runtime/hooks/1762732800001.json'], 'in path order: the laid record under its offset in its topic\'s folder, a variant as it is, the hooks one record after')
+  t.alike(JSON.parse(out['avro/registry/link/1762732800000.json']).offset, 1762732800000, 'stamped with its offset')
+  t.alike(JSON.parse(out['runtime/hooks/1762732800001.json']).value, { hooks: { boot: { text: 'protocol/activate . info\n' }, start: { text: 'protocol/activate . boot\n' } } }, 'the hooks: one document by transition')
+  at = 1762732800000
+  t.alike(laying(files, clock).map(([p, b]) => [p, b.toString()]), Object.entries(out).map(([p, b]) => [p, b.toString()]), 'the same clock: the same records')
+})
+
+test('the runtime layer\'s topics; the identity; the packages manifest; the runtime\'s data reads the service state\'s latest (mycelium-topic-folder\'s latest)', async (t) => {
   t.alike([IDENTITY, SERVICE_STATE, IDENTITY_TYPE], ['/runtime/identity', '/runtime/service-state', 'haiccing/base-package-runtime/identity'], 'the runtime layer\'s topics, named once')
-  t.is(next('/t', 'avro/long', 1, null, 1795312345678).offset, 1795312345678, 'the first: now')
-  t.is(next('/t', 'avro/long', 1, 1795312345678, 1795312345000).offset, 1795312345679, 'after one later than now: its offset plus one')
-  t.is(next('/t', 'avro/long', 1, 1795312345000, 1795312345678).offset, 1795312345678, 'after one before now: now')
   const id = identityRecord('swarm-1/peer-1', 1762732800000)
   t.alike(id, { topic: '/runtime/identity', key: null, offset: 1762732800000, timestamp: '2025-11-10T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-runtime/identity' }, value: { uri: 'swarm-1/peer-1' } }, 'the identity: its offset and timestamp both at')
   const files = {
@@ -331,18 +316,18 @@ test('a topic\'s records: where one is, the next, the latest; the identity; the 
     read: async p => Buffer.from(JSON.stringify(files[p])),
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null)
   }
-  t.alike((await latest(repo, SERVICE_STATE)).value, { state: 'initialised' }, 'the latest: the highest offset, parsed; a hidden file not a record')
-  t.alike((await latest(repo, IDENTITY)).value, { uri: 'swarm-1/peer-1' })
-  t.is(await latest(repo, '/runtime/none'), null, 'a topic with no record: none')
-  t.alike((await runtimeData({ repo })).service, { state: 'initialised' }, 'the runtime\'s data: the service state, its topic\'s latest value')
+  t.alike(await runtimeData({ repo, protocols: { p: {} } }), { service: { state: 'initialised' }, protocols: { p: {} } }, 'the runtime\'s data: the service state, its topic\'s latest value; the protocols loaded; nothing of activation')
+  t.is(await manifestOf(repo), null, 'no packages manifest: none')
+  files['/packages/manifest/1795312345700.json'] = record(MANIFEST, MANIFEST_TYPE, { packages: [{ name: 'haiccing/base-package-runtime', sha256: 'x', id: null, entries: ['protocol'], addons: [] }], sources: [], store: '/w/packages' }, 1795312345700)
+  t.alike([MANIFEST, (await manifestOf(repo)).packages.map(p => p.name)], ['/packages/manifest', ['haiccing/base-package-runtime']], 'the packages manifest: its topic\'s latest value')
   delete files['/runtime/service-state/1795312345678.json']; delete files['/runtime/service-state/1795312345690.json']
   t.is((await runtimeData({ repo })).service, null, 'no service: none')
 })
 
-test('check: an internal request, the mrepo\'s own: not asked whether active; an action that names its states still by them', (t) => {
+test('check: an internal request, the mrepo\'s own: any layer, an action its config does not name; an action that names its states still by them', (t) => {
   const extract = { protocol: 'help', action: 'extract', uri: ['.'] }
   t.is(check(extract, at('initialised'), { internal: true }), null, 'an action its config does not even name: allowed, the mrepo\'s own')
-  t.is(check(req('rest', 'get', 'runtime/service.json'), at('booted'), { internal: true }), null, 'a protocol that is not active, a URI outside main: allowed')
+  t.is(check(req('rest', 'get', 'runtime/service.json'), at('booted'), { internal: true }), null, 'a URI outside main: allowed')
   t.is(check(extract, { service: null, protocols: null }, { internal: true }), null, 'without service too')
   t.ok(/not canonical/.test(check({ ...extract, uri: ['A'] }, at('started'), { internal: true })), 'its URI still checked')
   t.is(check(extract, at('initialised')), 'no action: help extract (get)', 'not internal: asked')

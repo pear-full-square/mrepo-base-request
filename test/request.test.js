@@ -30,8 +30,8 @@ test('understood: its form from its line, read by the one parser, where the writ
 })
 
 test('filled: a request whose form came filled in, no line', (t) => {
-  const r = filled({ protocol: 'crud', action: 'read', uri: ['main', '.'], args: [1, 'two'], flags: { help: true } }, { from: 'local/host' })
-  t.alike(r, { command: null, from: 'local/host', to: null, reply: null, number: null, parent: null, sent: null, form: { protocol: 'crud', action: 'read', uri: ['main', '.'], args: ['1', 'two'], flags: { ...NONE, help: true } }, processing: EMPTY, returned: null }, 'its arguments texts, its flags the record, a field a flag')
+  const r = filled({ protocol: 'crud', action: 'read', uri: ['main', '.'], args: [1, 'two'], flags: { physical: true } }, { from: 'local/host' })
+  t.alike(r, { command: null, from: 'local/host', to: null, reply: null, number: null, parent: null, sent: null, form: { protocol: 'crud', action: 'read', uri: ['main', '.'], args: ['1', 'two'], flags: { ...NONE, physical: true } }, processing: EMPTY, returned: null }, 'its arguments texts, its flags the record, a field a flag')
   t.exception(() => filled({ protocol: 'crud' }), /not a form/, 'not a form: said')
 })
 

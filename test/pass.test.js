@@ -3,7 +3,8 @@ import fs, { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, requestRecord, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../index.js'
+import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, requestRecord, asked, returned, noted, isReturned, isInternal, outboxOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../index.js'
+import { nameOf } from 'mycelium-topic-folder'
 
 // No types in the context: the pass checks none (internal is trusted; what
 // the module writes is checked against the runtime package's types in its
@@ -75,11 +76,11 @@ test('refused at the inbox: returned failed, saying why in words; in done, sent 
   const said = async o => { const r = (await read(ctx, DONE, nameOf(o))).value; return [r.returned.status, r.returned.message] }
   t.alike(await said(dropped.empty), ['failed', 'Refused, nothing run.\nnot a record around a request: no value in it'], 'a record that holds no request: completed failed, the error inside')
   t.alike((await read(ctx, DONE, nameOf(dropped.empty))).value.command, null, 'what stands for it: nothing asked')
-  t.alike(await said(dropped.none), ['failed', 'Refused, nothing run.\nno protocol: nope ()'], 'the outcome first, then why, a fact a line')
+  t.alike(await said(dropped.none), ['failed', 'Refused, nothing run.\nno protocol: nope (crud, help)'], 'the outcome first, then why, a fact a line: the protocols loaded said')
   t.alike(await said(dropped.line), ['failed', 'Refused, nothing run.\nnot a command: crud/read "x (a quote not closed)'])
   t.alike(await said(dropped.lacks), ['failed', 'Refused, nothing run.\nmissing argument: document'])
-  t.alike(await said(dropped.flag), ['failed', 'Not run: its flags.\nno flag: nope (container, feedback, help, layer, log, physical)\nlog=loud: not one of info, verbose, debug'], 'its flags: nothing of it run, each reason a line')
-  t.alike((await read(ctx, DONE, nameOf(dropped.flag))).value.processing.log.map(e => [e.level, e.event, e.line]), [['warn', 'request.flag', 'no flag: nope (container, feedback, help, layer, log, physical)'], ['warn', 'request.flag', 'log=loud: not one of info, verbose, debug']], 'and each a warning in its log')
+  t.alike(await said(dropped.flag), ['failed', 'Not run: its flags.\nno flag: nope (layer, log, physical)\nlog=loud: not one of info, verbose, debug'], 'its flags: nothing of it run, each reason a line')
+  t.alike((await read(ctx, DONE, nameOf(dropped.flag))).value.processing.log.map(e => [e.level, e.event, e.line]), [['warn', 'request.flag', 'no flag: nope (layer, log, physical)'], ['warn', 'request.flag', 'log=loud: not one of info, verbose, debug']], 'and each a warning in its log')
   t.alike((await layer(ctx, PENDING).read(nameOf(other))).value.command, 'crud/read x', 'its topic not checked (internal is trusted): queued')
   const back = outboxOf(ctx.dir)
   t.alike([dropped.none, dropped.line, dropped.lacks, dropped.flag].map(o => back.has(o)), [true, true, true, true], 'each sent back, where it said its answer goes')
