@@ -44,10 +44,6 @@ import { isRuntimeConfig, laidRecord, laying } from './lib/laid.js'
 import { words, lineOf, parse, send, run as runLines } from './lib/lines.js'
 
 export { follow } from './lib/follow.js'
-// (record, moved to mycelium-topic-folder, offered here too for one reader
-// alone: mrepo-base-boot's pair path, parked, which is not touched until it
-// is brought over; nothing else imports it from here)
-export { record } from 'mycelium-topic-folder'
 import { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS } from './lib/request.js'
 import { wrapped, opened, handed, needed } from './lib/attachment.js'
 
