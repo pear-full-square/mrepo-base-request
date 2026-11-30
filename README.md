@@ -223,8 +223,9 @@ setting.
   another layer by its flag: `["runtime", "hooks"]`. What led to this
   mrepo is not in it: forward visibility only. The mrepo's own requests
   (a hook's line) are written the same way; they differ in what they
-  are allowed (any layer, not asked whether a protocol is active), not
-  in their URI. Read as one URI, for a query: its parts joined
+  are allowed (any layer), not in their URI; no request is asked
+  whether a protocol is active for now (`base-docs-package`,
+  `mrepo/protocols`, "Gate"). Read as one URI, for a query: its parts joined
   (`joined`). The URI functions are `mycelium-uri`'s, offered here too:
   `relative`, `segmented`, `joined`, `positionOf`, `slashed`.
 - **No type checked at the inbox** (`base-docs-avro`, "Internal is
