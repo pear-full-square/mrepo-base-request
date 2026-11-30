@@ -30,7 +30,7 @@
 // A request keeps its name through its moves; a restart finishes a move half
 // done (in both: the old place cleared). The boxes (lib/boxes.js) are layers.
 import { post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX } from './lib/boxes.js'
-import { record, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
+import { record, requestRecord, REQUEST, pathOf, next, latest, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL } from './lib/record.js'
 import { FLAGS, LAYER, NONE, typed, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites } from './lib/flags.js'
 import { layer, AUTHOR, STREAMS, declarationOf } from './lib/layer.js'
 import { nameOf } from 'mycelium-container-document'
@@ -47,14 +47,14 @@ import { asked, filled, understood, unread, noted, measured, returned, isReturne
 import { wrapped, opened, handed, needed } from './lib/attachment.js'
 
 export { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS, wrapped, opened, handed, needed }
-export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, nameOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, record, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookAt, HOOKS, TRANSITIONS, words, parse, send, runLines }
+export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, nameOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, record, requestRecord, REQUEST, pathOf, next, latest, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, stamp, tick, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookAt, HOOKS, TRANSITIONS, words, parse, send, runLines }
 
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'
 export const DONE = 'request/done'
 
 // The runtime's data the check reads: the service state (where the mrepo
-// has a service), the protocols the runtime loaded, their configs by name
+// has a service: its topic's latest record, /runtime/service-state), the protocols the runtime loaded, their configs by name
 // (ctx.protocols: { <protocol>: { actions: { <action>: { uris, states } } } }),
 // and the active ones: those with their file in the protocols layer
 // (/protocols/<protocol>.json, written by protocol/activate), by name.
@@ -71,7 +71,8 @@ export async function runtimeData ({ repo, protocols = null }) {
     const name = p.slice(p.lastIndexOf('/') + 1)
     if (name.endsWith('.json') && name !== '.layer.json') active[name.slice(0, -5)] = await read(p) ?? {}
   }
-  return { service: await read('/runtime/service.json'), protocols, active }
+  // the service state: its topic's latest record's value (none: no service)
+  return { service: (await latest(repo, SERVICE_STATE))?.value ?? null, protocols, active }
 }
 
 // A URI against a pattern of an action's config. Both are written where
@@ -156,7 +157,7 @@ export function check (value, { service, protocols, active }, { state = true, in
 async function sendBack (ctx, name, request) {
   if (!request.reply) return
   await ensure(ctx, OUTBOX_LAYER)
-  const rec = record(OUTBOX, request, Number(name))
+  const rec = requestRecord(OUTBOX, request, Number(name))
   await layer(ctx, OUTBOX_LAYER).put(name, rec, `Output ${name}`)
   // Then its working folder: the record, for a subscriber watching it (git
   // first: the folder follows the record). Written whole, renamed into
@@ -175,7 +176,7 @@ export const unrunLines = why => ['Not run: its flags.', ...why].join('\n')
 // back; from the inbox, the pointer past it.
 async function refuse (ctx, name, request, message, origin, label = 'Refused') {
   const refused = returned(request, 'failed', message)
-  await layer(ctx, DONE).put(name, record(`/${DONE}`, refused, Number(name)), `${label} ${name}`)
+  await layer(ctx, DONE).put(name, requestRecord(`/${DONE}`, refused, Number(name)), `${label} ${name}`)
   await sendBack(ctx, name, refused)
   if (origin === 'inbox') await point(ctx, name)
   return refused
@@ -224,7 +225,7 @@ export async function admit (ctx, request, { origin, name = null, at = null, key
   name ??= nameOf(offsetOf(ctx))
   const taken = origin === 'inbox' ? { [POINTER]: { inbox: name } } : {}
   if (isReturned(request)) {
-    await layer(ctx, PENDING).put(name, record(`/${PENDING}`, request, Number(name), key), `Continuation ${name}: for ${request.parent?.number}`, taken)
+    await layer(ctx, PENDING).put(name, requestRecord(`/${PENDING}`, request, Number(name), key), `Continuation ${name}: for ${request.parent?.number}`, taken)
     return { name, queued: true }
   }
   // (what is wrong with the request itself is said as it is; anything else
@@ -253,7 +254,7 @@ export async function admit (ctx, request, { origin, name = null, at = null, key
   const { number, placed } = await placeholder(ctx)
   const pending = layer(ctx, PENDING)
   const c = await ctx.writer.change(PENDING)
-  await c.put(await pending.within(name), json.encode(record(`/${PENDING}`, { ...request, number }, Number(name))))
+  await c.put(await pending.within(name), json.encode(requestRecord(`/${PENDING}`, { ...request, number }, Number(name))))
   for (const [n, v] of Object.entries(taken)) await c.put(`/${n}.json`, json.encode(v))
   if (placed) c.remove(`/${NEXT}${number}`)
   await c.put(`/${NEXT}${number + 1}`, Buffer.alloc(0))
@@ -364,7 +365,7 @@ export async function begin (ctx, name, request) {
   const branch = requestBranch(request.number)
   if (!(await branches(ctx))[branch]) await ctx.writer.createExecution(EXECUTE, String(request.number))
   const c = await ctx.writer.change(branch)
-  await c.put(`/${name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, request, Number(name))) + '\n'))
+  await c.put(`/${name}.json`, Buffer.from(JSON.stringify(requestRecord(`/${EXECUTE}`, request, Number(name))) + '\n'))
   await c.commit(`Execute ${name}`, { author: AUTHOR })
 }
 
@@ -401,7 +402,7 @@ export async function request (ctx) {
       // a parent here (pushed on this inbox by the runtime, from the linked
       // mrepo's outbox): admitted as that parent's continuation, queued for
       // its branch; any other, a stray, kept in done
-      if (isReturned(rec.value) && !continues(ctx, rec.value)) { await done.put(name, record(`/${DONE}`, rec.value, Number(name)), `Stray continuation ${name}`); await point(ctx, name); continue }
+      if (isReturned(rec.value) && !continues(ctx, rec.value)) { await done.put(name, requestRecord(`/${DONE}`, rec.value, Number(name)), `Stray continuation ${name}`); await point(ctx, name); continue }
       await admit(ctx, rec.value, { origin: 'inbox', name })
     }
     ctx.seen.inbox = head
@@ -411,7 +412,7 @@ export async function request (ctx) {
   for (const name of await execute.list()) {
     const rec = await execute.read(name)
     if (!isReturned(rec.value)) continue
-    await done.put(name, record(`/${DONE}`, rec.value, Number(name), rec.key ?? null), `Done ${name}`)
+    await done.put(name, requestRecord(`/${DONE}`, rec.value, Number(name), rec.key ?? null), `Done ${name}`)
     await execute.remove(name, `Done ${name}: out of execute`)
     // a continuation, merged in with its parent: kept in done, not sent
     // back (it came back to its parent here)
@@ -441,10 +442,10 @@ export async function request (ctx) {
       if (p?.waiting && !p.continuation) {
         // (under the name it was given here: one name through this mrepo)
         const c = await ctx.writer.change(p.branch)
-        await c.put(`/${next}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, rec.value, Number(next), rec.key)) + '\n'))
+        await c.put(`/${next}.json`, Buffer.from(JSON.stringify(requestRecord(`/${EXECUTE}`, rec.value, Number(next), rec.key)) + '\n'))
         await c.commit(`${number}: its continuation, ${next}`, { author: AUTHOR })
       } else {
-        await done.put(next, record(`/${DONE}`, rec.value, Number(next), rec.key ?? null), `Stray continuation ${next}`)
+        await done.put(next, requestRecord(`/${DONE}`, rec.value, Number(next), rec.key ?? null), `Stray continuation ${next}`)
       }
       await pending.remove(next, `${next}: a continuation${p ? ` for ${number}` : ''}`)
       return

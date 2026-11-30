@@ -3,7 +3,7 @@ import { readdirSync, mkdtempSync, rmSync } from 'bare-fs'
 import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
-import { check, matches, missing, hookOf, parse, words, record, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { check, matches, missing, hookOf, parse, words, record, requestRecord, REQUEST, pathOf, next, latest, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, runtimeData, tick, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -159,7 +159,7 @@ test('a line sent with neither the runtime\'s calls nor its own: dropped into th
       if (outboxOf(dir).has(offset)) continue
       const req = inboxOf(dir).read(offset).value
       if (req.command === 'crud/read quiet') continue
-      outboxOf(dir).put(offset, record(OUTBOX, returned(req, 'done', 'Read.'), offset))
+      outboxOf(dir).put(offset, requestRecord(OUTBOX, returned(req, 'done', 'Read.'), offset))
     }
   }, 20)
   t.teardown(() => clearInterval(tick))
@@ -291,14 +291,16 @@ test('the log: three levels of detail, info without asking; an error and a warni
   t.exception(() => l.log('trace', 'x', 'y'), /not a log level: trace \(error, warn, info, verbose, debug\)/)
 })
 
-test('a record: the transport envelope around what it carries; a continuation', (t) => {
+test('a record: a data container, its value\'s type in its headers; around a request, requestRecord; a continuation', (t) => {
   const request = { command: 'rest/get .' }
-  const rec = record(INBOX, request, 1795312345678)
+  const rec = requestRecord(INBOX, request, 1795312345678)
   t.alike(Object.keys(rec), ['topic', 'key', 'offset', 'timestamp', 'headers', 'value'], 'as its type has it, and its value')
-  t.alike([rec.topic, rec.key, rec.offset, rec.headers, rec.value], ['/haicc/inbox', null, 1795312345678, {}, request], 'the offset: a number, the milliseconds when it arrived; one level, the request inside')
+  t.alike([rec.topic, rec.key, rec.offset, rec.headers, rec.value], ['/haicc/inbox', null, 1795312345678, { valueType: 'haiccing/base-package-runtime/request' }, request], 'the offset: a number, the milliseconds when it arrived; its headers naming its value\'s type; one level, the request inside')
+  t.is(REQUEST, 'haiccing/base-package-runtime/request', 'the request\'s type, by its URI, in one place')
   t.is(new Date(rec.timestamp).toISOString(), rec.timestamp, 'when it was made: a time as JSON holds one')
-  t.is(record('/x', 1).offset, null, 'not arrived yet: none')
-  t.is(record('/host/request/pending/default', request, 1795400000000, '1795312345678').key, '1795312345678', 'from elsewhere: its own offset here, the other\'s its key')
+  t.alike(record('/x', 'avro/long', 1).headers, { valueType: 'avro/long' }, 'any value, its type named')
+  t.is(record('/x', 'avro/long', 1).offset, null, 'not arrived yet: none')
+  t.is(requestRecord('/host/request/pending/default', request, 1795400000000, '1795312345678').key, '1795312345678', 'from elsewhere: its own offset here, the other\'s its key')
   t.ok(tick() < tick(), 'a clock in one process: never two the same')
   // a continuation: beside an output, a script for who asked to go on with
   const script = continuationOf('haicc "$HAICC_AT" service/initialise\n', 'host')
@@ -308,6 +310,33 @@ test('a record: the transport envelope around what it carries; a continuation', 
   t.exception(() => continuationOf('  \n'), /its script, shell text/, 'an empty script: none')
   t.exception(() => continuationOf([['service/start']]), /its script, shell text/, 'a list of commands: the form of before, refused')
   t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (container, feedback, help, layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
+})
+
+test('a topic\'s records: where one is, the next, the latest; the identity; the runtime\'s data reads the service state\'s latest', async (t) => {
+  t.is(pathOf(SERVICE_STATE, 1795312345678), '/runtime/service-state/1795312345678.json', 'a record under its offset, 13 digits')
+  t.alike([IDENTITY, SERVICE_STATE, IDENTITY_TYPE], ['/runtime/identity', '/runtime/service-state', 'haiccing/base-package-runtime/identity'], 'the runtime layer\'s topics, named once')
+  t.is(next('/t', 'avro/long', 1, null, 1795312345678).offset, 1795312345678, 'the first: now')
+  t.is(next('/t', 'avro/long', 1, 1795312345678, 1795312345000).offset, 1795312345679, 'after one later than now: its offset plus one')
+  t.is(next('/t', 'avro/long', 1, 1795312345000, 1795312345678).offset, 1795312345678, 'after one before now: now')
+  const id = identityRecord('swarm-1/peer-1', 1762732800000)
+  t.alike(id, { topic: '/runtime/identity', key: null, offset: 1762732800000, timestamp: '2025-11-10T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-runtime/identity' }, value: { uri: 'swarm-1/peer-1' } }, 'the identity: its offset and timestamp both at')
+  const files = {
+    '/runtime/service-state/1795312345678.json': record(SERVICE_STATE, 'haiccing/base-package-service/service-state', { state: 'booted' }, 1795312345678),
+    '/runtime/service-state/1795312345690.json': record(SERVICE_STATE, 'haiccing/base-package-service/service-state', { state: 'initialised' }, 1795312345690),
+    '/runtime/service-state/.layer.json': {},
+    '/runtime/identity/1762732800000.json': id
+  }
+  const repo = {
+    select: async p => Object.keys(files).filter(f => f.startsWith(p.slice(0, -1)) && !f.slice(p.length - 1).includes('/')).map(f => [f, { type: 'blob' }]),
+    read: async p => Buffer.from(JSON.stringify(files[p])),
+    find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null)
+  }
+  t.alike((await latest(repo, SERVICE_STATE)).value, { state: 'initialised' }, 'the latest: the highest offset, parsed; a hidden file not a record')
+  t.alike((await latest(repo, IDENTITY)).value, { uri: 'swarm-1/peer-1' })
+  t.is(await latest(repo, '/runtime/none'), null, 'a topic with no record: none')
+  t.alike((await runtimeData({ repo })).service, { state: 'initialised' }, 'the runtime\'s data: the service state, its topic\'s latest value')
+  delete files['/runtime/service-state/1795312345678.json']; delete files['/runtime/service-state/1795312345690.json']
+  t.is((await runtimeData({ repo })).service, null, 'no service: none')
 })
 
 test('check: an internal request, the mrepo\'s own: not asked whether active; an action that names its states still by them', (t) => {

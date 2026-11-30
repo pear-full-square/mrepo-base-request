@@ -26,7 +26,8 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - the flag unit: a folder a flag, each listed, its declaration; what holds down a chain; strict: what keeps a command from being run
 - a command sent on: the flags in force written into its line, those that hold down a chain
 - the log: three levels of detail, info without asking; an error and a warning always
-- a record: the transport envelope around what it carries; a continuation
+- a record: a data container, its value's type in its headers; around a request, requestRecord; a continuation
+- a topic's records: where one is, the next, the latest; the identity; the runtime's data reads the service state's latest
 - check: an internal request, the mrepo's own: not asked whether active; an action that names its states still by them
 
 ## `pass.test.js`

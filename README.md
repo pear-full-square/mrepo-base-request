@@ -27,11 +27,27 @@ over data states, run by the repository's runtime (`mrepo-base-runtime`).
 Also the records, the boxes and the local dispatcher, and the repository's
 setting.
 
-- **A record around a request**, one level (`lib/record.js`, `record`):
-  the transport's envelope, `topic`, `key`, `offset`, `timestamp`
-  (a time as JSON holds one, ISO 8601), `headers` (empty for now), and its value, the request;
-  each hand-over a new record, its topic the new place, around the same
-  request. Their types are the runtime package's
+- **A record, a data container naming its content's type**
+  (`lib/record.js`, `record(topic, valueType, value, offset, key)`):
+  where it is (`topic`, `offset`), when it was made (`timestamp`, a time
+  as JSON holds one, ISO 8601), its payload (`key`, `value`) described by
+  its `headers`, its value's type there by URI (`headers.valueType`).
+  Around a request, one level, `requestRecord(topic, request, offset,
+  key)`, the request's type's URI in one place (`REQUEST`); each
+  hand-over a new record, its topic the new place, around the same
+  request.
+- **A topic's records** (`lib/record.js`): a record a file under its
+  offset, `pathOf(topic, offset)`, `<topic>/<13 digits>.json`; the next
+  of a topic, `next(topic, valueType, value, after)`, its offset now or
+  the latest's plus one; the latest, `latest(reader, topic)`, the highest
+  13-digit name in its folder, parsed, or none: a setting is its topic's
+  latest record, one record per topic per request (an action's puts are
+  not read back before its commit). The runtime layer's topics, named
+  here: `IDENTITY` (`/runtime/identity`, `{ uri }`, the mrepo's own
+  unique URI, written at deploy by `identityRecord(uri, at)`, its offset
+  and timestamp both `at`) and `SERVICE_STATE`
+  (`/runtime/service-state`, `{ state }`, where the mrepo has a
+  service); `runtimeData` reads the service state's latest. Their types are the runtime package's
   (`haiccing/base-package-runtime`, `types/`: `record`, `request`): the
   record and the request are made here by code made for them, with no
   schema at runtime; that they are their types' is checked at build
@@ -126,9 +142,9 @@ setting.
   (`mrepo-base-xpath`'s `query`, its result iterated): only the folders from the
   pointer's on are touched. An inbox that declares no structure is a
   folder, no inbox: said.
-- **A queue beside an mrepo** (`queueOf`, `keyed`): a component's side
-  boxes, records taken and removed, under a key of the exchange's own:
-  no stream.
+- **A queue beside an mrepo** (`queueOf`, `keyed(topic, valueType,
+  value, key)`): a component's side boxes, records taken and removed,
+  under a key of the exchange's own: no stream.
 - **Logs and following**: `logger(detail)` (`log(level, event, line)`: an
   entry the request type's, `time`, `level`, `event`, and what happened,
   a line;

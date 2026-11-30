@@ -3,7 +3,7 @@ import fs, { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, record, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../index.js'
+import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, requestRecord, asked, returned, noted, isReturned, isInternal, outboxOf, nameOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../index.js'
 
 // No types in the context: the pass checks none (internal is trusted; what
 // the module writes is checked against the runtime package's types in its
@@ -39,7 +39,7 @@ test('a request from the inbox: taken in with no type check, understood from its
   // execute's part, stood in for: the request returned, in request/execute
   const done = returned(noted(p.request, 'info', 'crud.read', 'Read notes/hello.'), 'done', 'Read notes/hello.', [{ name: 'the document', type: 'haiccing/base-package-crud/document', at: 'main/notes/hello' }])
   const c = await ctx.writer.change(p.branch)
-  await c.put(`/${p.name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, done, o))))
+  await c.put(`/${p.name}.json`, Buffer.from(JSON.stringify(requestRecord(`/${EXECUTE}`, done, o))))
   await c.commit(`Returned ${p.name}`, { author: AUTHOR })
   await ctx.writer.merge(p.branch, EXECUTE, `Returned ${p.name}`, { author: AUTHOR })
   await ctx.writer.deleteBranch(p.branch, EXECUTE)
@@ -179,7 +179,7 @@ test('a subrequest\'s answer back through the inbox, no type checked: admitted a
   t.absent(outboxOf(ctx.dir).has(elsewhere), 'not sent back')
   // the parent gone (returned, merged): the second finds none waiting
   const c = await ctx.writer.change(q.branch)
-  await c.put(`/${q.name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, returned(q.request, 'done', 'Read.'), Number(q.name)))))
+  await c.put(`/${q.name}.json`, Buffer.from(JSON.stringify(requestRecord(`/${EXECUTE}`, returned(q.request, 'done', 'Read.'), Number(q.name)))))
   await c.commit('Returned', { author: AUTHOR })
   await ctx.writer.merge(q.branch, EXECUTE, 'Returned', { author: AUTHOR })
   await ctx.writer.deleteBranch(q.branch, EXECUTE)
