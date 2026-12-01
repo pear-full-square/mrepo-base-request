@@ -131,25 +131,25 @@ setting.
   `haicc/outbox`, then written into the outbox folder; nothing removed.
   A record's topic is not checked as it is taken in: internal is
   trusted (`base-docs-avro`, "Internal is trusted").
-- **Streaming layers** (`lib/layer.js`, `STREAMS`): `haicc/inbox`,
-  `haicc/outbox` and `request/done`, what only grows, keep a record in
-  folders by its offset's digits (`/<layer>/17953/179531/<offset>.json`;
-  the levels [5, 6]); pending and execute are flat, the same names.
-  Declared, always: a layer streams because its variant says its
-  records are a stream's (`avro/variants/<layer>.json`,
-  `<...>/stream/record`: how it is stored is its type's), never by its
-  name; one without it is a folder. A box the runtime makes itself is
-  made with its config, its mode and what it is for (`ensure`,
-  `declarationOf`), and its variant (`variantOf`). `layer(ctx, name)` reads and writes a record by
+- **Streaming layers** (`lib/layer.js`, `STREAMED`): the runtime's own
+  streams, `haicc/inbox`, `haicc/outbox`, `request/done` (`STREAMS`) and
+  `xpath/log`, what only grows, keep a record in folders by its offset's
+  digits (`/<layer>/17953/179531/<offset>.json`; the levels [5, 6]);
+  pending and execute are flat, the same names. Internal code: their
+  storage hardcoded, their records type checked at build time; no
+  config, no variant read (the human, 2026-12-01: "this is internal code that should watch the folder, doesn't need xpath - hardcoded. Harcoded and type checked at build remains. Internal code may or may not use xpath"). Their variants (a stream's record,
+  `<...>/stream/record`) are for code that does not know them: an XPath
+  reading. A box the runtime makes itself is made with its config, its
+  mode and what it is for (`ensure`, `declarationOf`), and its variant
+  (`variantOf`). `layer(ctx, name)` reads and writes a record by
   its name alone.
 - **First come, first served** (`arriving`, `POINTER`): the inbox is
   taken in past a pointer, the last record taken
   (`request/pending/default/.pointer.json`), moved in the commit that
-  queues the record; none taken ahead of another. The inbox is read
-  as a topic, its records after the pointer, ascending
-  (`mrepo-base-xpath`'s `query`, its result iterated): only the folders from the
-  pointer's on are touched. An inbox that declares no structure is a
-  folder, no inbox: said.
+  queues the record; none taken ahead of another. The inbox is read as
+  it is kept, its records after the pointer in their natural order
+  (`layer(ctx, name).list({ after })`): only the folders from the
+  pointer's on are walked; no XPath, no variant.
 - **A queue beside an mrepo** (`queueOf`, `keyed(topic, valueType,
   value, key)`): a component's side boxes, records taken and removed,
   under a key of the exchange's own: no stream.
