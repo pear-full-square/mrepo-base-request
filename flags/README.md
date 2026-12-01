@@ -13,6 +13,7 @@ module's test fails for a folder not listed).
 - [log](log/)
 - [layer](layer/)
 - [physical](physical/)
+- [batch](batch/)
 
 `help`, `feedback` (rewrites) and `container` (an option on a deploy)
 come back with the help, haici and container packages, when they are

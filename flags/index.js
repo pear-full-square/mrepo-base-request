@@ -6,5 +6,6 @@
 import log from './log/index.js'
 import layer from './layer/index.js'
 import physical from './physical/index.js'
+import batch from './batch/index.js'
 
-export const FLAGS = { log, layer, physical }
+export const FLAGS = { log, layer, physical, batch }

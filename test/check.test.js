@@ -202,16 +202,17 @@ test('flags: written after a command\'s URI, that step\'s; -- says where what fo
   t.alike(sorted({ layer: 'request/done' }), { flags: { layer: 'request/done' }, ignored: [] })
   t.is(sorted({ layer: true }).ignored[0].why, 'layer=: not a value it takes')
   // the enumeration: one that is not there, or a value its flag does not take, is ignored, and said
-  t.alike(Object.keys(FLAGS), ['log', 'layer', 'physical'])
+  t.alike(Object.keys(FLAGS), ['log', 'layer', 'physical', 'batch'])
+  t.alike([sorted({ batch: '2' }).flags, sorted({ batch: '0' }).ignored.length, sorted({ batch: 'many' }).ignored.length], [{ batch: '2' }, 1, 1], 'batch: a number of records, written as text')
   t.alike([modeOf({}), modeOf(undefined), modeOf({ physical: true }), modeOf({ physical: 'yes' })], ['logical', 'logical', 'physical', 'logical'], 'how a URI is read: logical when nothing is said; physical where its flag is written, as it stands alone')
   t.alike(sorted({ log: 'verbose' }), { flags: { log: 'verbose' }, ignored: [] })
   const s = sorted({ log: 'loud', nope: true, other: 'x' })
   t.alike(s.flags, {}, 'ignored')
-  t.alike(s.ignored.map(i => i.why), ['log=loud: not one of info, verbose, debug', 'no flag: nope (layer, log, physical)', 'no flag: other (layer, log, physical)'])
+  t.alike(s.ignored.map(i => i.why), ['log=loud: not one of info, verbose, debug', 'no flag: nope (batch, layer, log, physical)', 'no flag: other (batch, layer, log, physical)'])
   t.alike(sorted({ log: true }).ignored.map(i => i.why), ['log=: not one of info, verbose, debug'], 'a flag that takes a value, written alone')
   t.alike(sorted(undefined), { flags: {}, ignored: [] })
   // in a form: a record, a field each flag there is, each its own type
-  t.alike(NONE, { log: null, layer: null, physical: false }, 'none written: one that stands alone false, one that takes a value null')
+  t.alike(NONE, { log: null, layer: null, physical: false, batch: null }, 'none written: one that stands alone false, one that takes a value null')
   t.alike(typed({ log: 'debug', physical: true }), { ...NONE, log: 'debug', physical: true }, 'those written, each its type')
   t.alike([sorted(NONE), chained(typed({ log: 'debug' })), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, 'request', 'logical'], 'read the same as written: null and false are not written')
 })
@@ -227,7 +228,7 @@ test('the flag unit: a folder a flag, each listed, its declaration; what holds d
   t.alike(chained({ log: 'debug', layer: 'request', nope: true }), { log: 'debug', layer: 'request', nope: true }, 'held down a chain (one there is none of: carried, said where it arrives)')
   // strict: nothing of the command run, said why
   const both = { crud: { actions: { read: { uris: ['**'] } } } }
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
+  t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (batch, layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
   t.alike(problems(read(['crud/read', 'x', '--flags', 'physical=yes'], both, STANDING), both), ['physical takes no value'], 'a value its flag does not take')
   const haicc = { ...both, haicc: { default: 'goto', actions: { goto: { command: true, uris: ['**'] } } } }
   t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'log=debug'], haicc, STANDING).args, ['crud/read', 'x', '--flags', 'log=debug'], 'written after the last command\'s URI: that command\'s, passed on as written')
@@ -281,7 +282,7 @@ test('a record: a data container, its value\'s type in its headers; around a req
   t.exception(() => continuationOf('x'.repeat(CEILING + 1)), /not a continuation: 65537 bytes \(at most 65536\)/, 'at most CEILING bytes')
   t.exception(() => continuationOf('  \n'), /its script, shell text/, 'an empty script: none')
   t.exception(() => continuationOf([['service/start']]), /its script, shell text/, 'a list of commands: the form of before, refused')
-  t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
+  t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (batch, layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
 })
 
 test('laid: one rule, a package\'s setup as it crosses in: runtime config from the last package only; a laid record at any position stamped by the clock; the hook files one record; the rest as they are', (t) => {
