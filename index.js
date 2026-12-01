@@ -35,7 +35,6 @@ import { FLAGS, LAYER, NONE, typed, MODES, flagsOf, sorted, layerOf, modeOf, cha
 import { layer, AUTHOR, STREAMS, declarationOf } from './lib/layer.js'
 import { nameOf, latest } from 'mycelium-topic-folder'
 import { json } from 'mycelium-value'
-import { query } from 'mrepo-base-xpath'
 import { viewOf, gitdirOf, setting, isWork, SETTING, MREPOS, SCRIPTS } from './lib/view.js'
 import { relative, from, within, slashed, unslashed, segmented, joined, positionOf } from 'mycelium-uri'
 import { interpret, read, carrying, layerFor, problems, passesOn, ROOT, MAIN, STANDING } from './lib/command.js'
@@ -284,24 +283,11 @@ export async function arriving (ctx) {
   if (!b[INBOX_LAYER]) return []
   // catch: no pointer yet: nothing taken in, all of them
   const pointer = b[PENDING] ? await ctx.repo.read(`/${PENDING}/${POINTER}.json`).then(x => JSON.parse(x.toString()).inbox, () => null) : null
-  // read as a topic: its records after the pointer, ascending: an
-  // XPathRequest, iterated; only the folders from the pointer's on are
-  // touched. Its layer declares its structure (its config); one that
-  // declares none is a folder, no inbox: said.
-  const topic = await query(reading(ctx), [INBOX_LAYER, pointer === null ? '*' : `*[@offset>${Number(pointer)}]`], { mode: 'logical', ascending: true })
-  if (topic.metadata()?.logical.mode !== 'logical') throw new Error(`the inbox is a folder, no topic: its layer declares no structure (${INBOX_LAYER}/.layer.json, structure: offset-files)`)
-  return (await topic.all()).map(ref => nameOf(Number(ref.at.match(/@offset=(\d+)\]$/)[1])))
+  // its records after the pointer, in their natural order: the runtime's
+  // own stream, read as it is kept (hardcoded, lib/layer.js: internal code
+  // knows its storage; no XPath, no variant)
+  return layer(ctx, INBOX_LAYER).list({ after: pointer === null ? null : nameOf(Number(pointer)) })
 }
-// The mrepo as a query reads it, outside a request's execution: the
-// runtime's own reads of its topics (nothing measured: no request's log).
-const reading = ctx => ({
-  id: null,
-  node: uri => ctx.repo.node(slashed(uri)),
-  children: node => ctx.repo.children(node),
-  bytes: node => ctx.repo.bytes(node),
-  find: path => ctx.repo.find(path),
-  step: (event, data, fn) => fn()
-})
 
 // A request's own branch of request/execute, by its number:
 // execute/<number>/request/execute. The request is processed there, never

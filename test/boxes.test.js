@@ -62,13 +62,17 @@ for (const engine of ['p2p-git', 'native']) {
       t.alike(await post(ctx), [], 'nothing new: nothing')
       t.alike(await box().list(), [nameOf(a), given, nameOf(f), nameOf(g)])
       t.alike(inboxFolder(work).list({ ascending: true }), [f, g], 'the folder kept (housekeeping later)')
-      // made by the runtime: declared as it is made, its structure in its config
-      t.alike(JSON.parse((await ctx.repo.read('/haicc/inbox/.layer.json')).toString()).structure, { type: 'offset-files', levels: [5, 6], batch: 50 }, 'the inbox, made when first needed: its structure declared in its config')
-      t.alike(await arriving(ctx), [nameOf(a), given, nameOf(f), nameOf(g)], 'none taken in yet: first come, first served; read as a topic, ascending')
-      // explicit, always: a layer that declares no structure is a folder, whatever its name
+      // made by the runtime: its variant laid as it is made (for code that does not know it); its config says no storage
+      t.alike(JSON.parse((await ctx.repo.read('/avro/variants/haicc/inbox.json')).toString()), { type: 'haiccing/base-package-runtime/request/stream/record' }, 'the inbox, made when first needed: its variant, a stream\'s record')
+      t.is(JSON.parse((await ctx.repo.read('/haicc/inbox/.layer.json')).toString()).structure, undefined, 'its config: its mode, what it is for; no structure')
+      t.alike(await arriving(ctx), [nameOf(a), given, nameOf(f), nameOf(g)], 'none taken in yet: first come, first served; in their natural order')
+      // internal code: the runtime's own streams kept by storage hardcoded, no variant read
       await ctx.writer.createLayer(OUTBOX_LAYER, `Create ${OUTBOX_LAYER}`, { author: AUTHOR })
-      t.is(await layer(ctx, OUTBOX_LAYER).streaming(), false, 'a box made without a config: a folder, not a stream; no default by its name')
-      t.alike(await box().list({ after: given }), [nameOf(f), nameOf(g)], 'past a pointer')
+      t.is(await layer(ctx, OUTBOX_LAYER).streaming(), true, 'a box made without its variant: a stream all the same, its storage the runtime\'s own')
+      t.is(await layer(ctx, 'request/pending/default').streaming(), false, 'a layer that is none of its streams: a folder')
+      t.alike(await box().list({ after: given }), [nameOf(f), nameOf(g)], 'past a pointer: only the folders from its on walked')
+      t.alike(await box().list({ after: nameOf(g) }), [], 'past the last: nothing')
+      t.alike(await box().list({ after: '0000000000000' }), [nameOf(a), given, nameOf(f), nameOf(g)], 'past one before all: all')
       t.is(await box().has(nameOf(g)), true)
       t.is(await box().has('1795312345679'), false)
     } finally { rmSync(work, { recursive: true, force: true }) }
