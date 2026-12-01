@@ -289,7 +289,7 @@ export async function arriving (ctx) {
   // touched. Its layer declares its structure (its config); one that
   // declares none is a folder, no inbox: said.
   const topic = await query(reading(ctx), [INBOX_LAYER, pointer === null ? '*' : `*[@offset>${Number(pointer)}]`], { mode: 'logical', ascending: true })
-  if (topic.metadata()?.logical.mode !== 'logical') throw new Error(`the inbox is a folder, no topic: its layer declares no structure (${INBOX_LAYER}/.layer.json, structure: offset-files)`)
+  if (topic.metadata()?.logical.mode !== 'logical') throw new Error(`the inbox is a folder, no topic: no variant names its records (avro/variants/${INBOX_LAYER}.json)`)
   return (await topic.all()).map(ref => nameOf(Number(ref.at.match(/@offset=(\d+)\]$/)[1])))
 }
 // The mrepo as a query reads it, outside a request's execution: the
