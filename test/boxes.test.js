@@ -62,12 +62,13 @@ for (const engine of ['p2p-git', 'native']) {
       t.alike(await post(ctx), [], 'nothing new: nothing')
       t.alike(await box().list(), [nameOf(a), given, nameOf(f), nameOf(g)])
       t.alike(inboxFolder(work).list({ ascending: true }), [f, g], 'the folder kept (housekeeping later)')
-      // made by the runtime: declared as it is made, its structure in its config
-      t.alike(JSON.parse((await ctx.repo.read('/haicc/inbox/.layer.json')).toString()).structure, { type: 'offset-files', levels: [5, 6], batch: 50 }, 'the inbox, made when first needed: its structure declared in its config')
+      // made by the runtime: declared as it is made, by its variant; its config says no storage
+      t.alike(JSON.parse((await ctx.repo.read('/avro/variants/haicc/inbox.json')).toString()), { type: 'haiccing/base-package-runtime/request/stream/record' }, 'the inbox, made when first needed: its variant, a stream\'s record')
+      t.is(JSON.parse((await ctx.repo.read('/haicc/inbox/.layer.json')).toString()).structure, undefined, 'its config: its mode, what it is for; no structure')
       t.alike(await arriving(ctx), [nameOf(a), given, nameOf(f), nameOf(g)], 'none taken in yet: first come, first served; read as a topic, ascending')
-      // explicit, always: a layer that declares no structure is a folder, whatever its name
+      // explicit, always: a layer with no variant of a stream's record is a folder, whatever its name
       await ctx.writer.createLayer(OUTBOX_LAYER, `Create ${OUTBOX_LAYER}`, { author: AUTHOR })
-      t.is(await layer(ctx, OUTBOX_LAYER).streaming(), false, 'a box made without a config: a folder, not a stream; no default by its name')
+      t.is(await layer(ctx, OUTBOX_LAYER).streaming(), false, 'a box made without its variant: a folder, not a stream; no default by its name')
       t.alike(await box().list({ after: given }), [nameOf(f), nameOf(g)], 'past a pointer')
       t.is(await box().has(nameOf(g)), true)
       t.is(await box().has('1795312345679'), false)

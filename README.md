@@ -134,11 +134,13 @@ setting.
 - **Streaming layers** (`lib/layer.js`, `STREAMS`): `haicc/inbox`,
   `haicc/outbox` and `request/done`, what only grows, keep a record in
   folders by its offset's digits (`/<layer>/17953/179531/<offset>.json`;
-  the levels their `.layer.json`'s `structure`); pending and execute are
-  flat, the same names. Declared, always: a layer streams because its
-  config says its structure, never by its name; one that declares none
-  is a folder. A box the runtime makes itself is made with that config
-  (`ensure`, `declarationOf`). `layer(ctx, name)` reads and writes a record by
+  the levels [5, 6]); pending and execute are flat, the same names.
+  Declared, always: a layer streams because its variant says its
+  records are a stream's (`avro/variants/<layer>.json`,
+  `<...>/stream/record`: how it is stored is its type's), never by its
+  name; one without it is a folder. A box the runtime makes itself is
+  made with its config, its mode and what it is for (`ensure`,
+  `declarationOf`), and its variant (`variantOf`). `layer(ctx, name)` reads and writes a record by
   its name alone.
 - **First come, first served** (`arriving`, `POINTER`): the inbox is
   taken in past a pointer, the last record taken
