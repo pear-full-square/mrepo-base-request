@@ -285,7 +285,7 @@ export async function arriving (ctx) {
   // catch: no pointer yet: nothing taken in, all of them
   const pointer = b[PENDING] ? await ctx.repo.read(`/${PENDING}/${POINTER}.json`).then(x => JSON.parse(x.toString()).inbox, () => null) : null
   // read as a topic: its records after the pointer, ascending: an
-  // XPathResult, iterated; only the folders from the pointer's on are
+  // XPathRequest, iterated; only the folders from the pointer's on are
   // touched. Its layer declares its structure (its config); one that
   // declares none is a folder, no inbox: said.
   const topic = await query(reading(ctx), [INBOX_LAYER, pointer === null ? '*' : `*[@offset>${Number(pointer)}]`], { mode: 'logical', ascending: true })
