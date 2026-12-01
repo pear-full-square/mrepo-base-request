@@ -41,7 +41,8 @@ setting.
   (`/runtime/hooks`, below); `runtimeData` reads the service state's
   latest. The packages layer's, `MANIFEST` (`/packages/manifest`, a
   `package-manifest`, `MANIFEST_TYPE`, appended by the boot's `place`):
-  `manifestOf(reader)`, its latest value, what every reader of it reads. Their types are the runtime package's
+  `manifestOf(reader)`, its latest value, what every reader of it reads
+  (by what it is given, `readLatest`, below). Their types are the runtime package's
   (`haiccing/base-package-runtime`, `types/`: `record`, `request`): the
   record and the request are made here by code made for them, with no
   schema at runtime; that they are their types' is checked at build
@@ -288,6 +289,19 @@ setting.
   action that names its states in one of them. Nothing of activation:
   every protocol loaded can be requested, no gate for now
   (`base-docs-package`, `mrepo/protocols`, "Gate").
+- **A topic's latest, by what reads it** (`lib/latest.js`; `base-docs-xpath`,
+  "XPath everywhere, logically", "Where it holds"): `latestOf(exec,
+  topic)`, an action's read through `exec.xpath` (`<topic>/*`, the first
+  taken), none where the topic has no record or its layer is absent; a
+  position that is no topic refused, a latest that is no record (never
+  read as none, so `updateOf` never writes over what it could not read),
+  and a reader that is no execution (never read another way); `readLatest(reader, topic)`, a reader called
+  from both: `latestOf` where it is given an execution (it has `xpath`),
+  `mycelium-topic-folder`'s `latest` where it is given the runtime's (a
+  repository): `hookOf` and `manifestOf` read so; `updateOf(exec, topic,
+  valueType, field, changes)`, a document topic changed by an action,
+  `merged` on `latestOf`, the next record for the caller to write by its
+  path.
 - **Hooks** (`hookOf(reader, transition)`, `hookFileOf`, `hooksRecord`,
   `HOOKS`, `TRANSITIONS`, `lib/hooks.js`): the commands of a status
   transition, one record of the runtime layer's hooks topic
@@ -295,7 +309,7 @@ setting.
   transition (`hooks`, the runtime package's type, each a
   `hook/script`, `{ text }`), made as it is laid from the defining
   package's `runtime/hooks/<transition>.haicc` files; `hookOf` reads
-  the latest (a tombstone: none); its lines simple commands run as the
+  the latest (a tombstone: none), by what it is given (`readLatest`); its lines simple commands run as the
   mrepo's own requests. The runtime fires `boot` as
   it starts, then `commission` (once: the runtime starts at a deploy
   only, the deploy waiting for it), and `decommission` when a teardown

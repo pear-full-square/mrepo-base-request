@@ -39,6 +39,7 @@ import { viewOf, gitdirOf, setting, isWork, SETTING, MREPOS, SCRIPTS } from './l
 import { relative, from, within, slashed, unslashed, segmented, joined, positionOf } from 'mycelium-uri'
 import { interpret, read, carrying, layerFor, problems, passesOn, ROOT, MAIN, STANDING } from './lib/command.js'
 import { hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS } from './lib/hooks.js'
+import { latestOf, readLatest, updateOf } from './lib/latest.js'
 import { isRuntimeConfig, laidRecord, laying } from './lib/laid.js'
 import { words, lineOf, parse, send, run as runLines } from './lib/lines.js'
 
@@ -47,7 +48,7 @@ import { asked, filled, understood, unread, noted, measured, returned, isReturne
 import { wrapped, opened, handed, needed } from './lib/attachment.js'
 
 export { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS, wrapped, opened, handed, needed }
-export { read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines }
+export { latestOf, readLatest, updateOf, read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines }
 
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'

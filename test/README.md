@@ -51,3 +51,9 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - returned: completed, done or failed, with what is said; its attachments by their base
 - needed: the types a value attached needs written and not held, each once; a wrapper, a pointer, a value whose type is held: none
 - attachments: a value into the wrapper and back; a pointer kept; a wrapper passed on unchanged; what cannot be written, a type not held: said; its form not checked
+
+## `latest.test.js`
+
+- latestOf: an action's read through exec.xpath, the latest taken; none; a tombstone as it is; a latest that is no record refused; no topic refused; no execution refused
+- readLatest: by what it is given, an execution through exec.xpath, a repository hardcoded; hookOf and manifestOf on it
+- updateOf: a document topic changed by an action, merged on its latest read through exec.xpath; the next record returned, nothing written
