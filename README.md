@@ -293,8 +293,9 @@ setting.
   "XPath everywhere, logically", "Where it holds"): `latestOf(exec,
   topic)`, an action's read through `exec.xpath` (`<topic>/*`, the first
   taken), none where the topic has no record or its layer is absent; a
-  position that is no topic refused, and a reader that is no execution
-  (never read another way); `readLatest(reader, topic)`, a reader called
+  position that is no topic refused, a latest that is no record (never
+  read as none, so `updateOf` never writes over what it could not read),
+  and a reader that is no execution (never read another way); `readLatest(reader, topic)`, a reader called
   from both: `latestOf` where it is given an execution (it has `xpath`),
   `mycelium-topic-folder`'s `latest` where it is given the runtime's (a
   repository): `hookOf` and `manifestOf` read so; `updateOf(exec, topic,

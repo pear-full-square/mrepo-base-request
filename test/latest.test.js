@@ -21,7 +21,7 @@ function stores (files, { topic = true } = {}) {
   return { exec: { xpath }, repo, asked }
 }
 
-test('latestOf: an action\'s read through exec.xpath, the latest taken; none; a tombstone as it is; no topic refused; no execution refused', async (t) => {
+test('latestOf: an action\'s read through exec.xpath, the latest taken; none; a tombstone as it is; a latest that is no record refused; no topic refused; no execution refused', async (t) => {
   const files = { [pathOf('/p', 1795400000001)]: rec('/p', 1795400000001, { n: 1 }), [pathOf('/p', 1795400000002)]: rec('/p', 1795400000002, { n: 2 }) }
   const { exec, asked } = stores(files)
   t.alike((await latestOf(exec, '/p')).value, { n: 2 }, 'its latest')
@@ -29,7 +29,7 @@ test('latestOf: an action\'s read through exec.xpath, the latest taken; none; a 
   t.is(await latestOf(stores({}).exec, '/p'), null, 'no record: none')
   files[pathOf('/p', 1795400000003)] = rec('/p', 1795400000003, null)
   t.is((await latestOf(exec, '/p')).value, null, 'a tombstone: handed back as it is, its reader treats it as none')
-  t.is(await latestOf(stores({ [pathOf('/p', 1795400000001)]: 'not json' }).exec, '/p'), null, 'a record that is no JSON: none')
+  await t.exception(latestOf(stores({ [pathOf('/p', 1795400000001)]: 'not json' }).exec, '/p'), /not a record: \/p\/1795400000001\.json \(in \/p, its latest\)/, 'a latest that is no record: refused, saying where, never read as none')
   await t.exception(latestOf(stores(files, { topic: false }).exec, '/p'), /no topic: \/p \(no variant there\)/, 'no variant there: refused, never read as a folder')
   await t.exception(latestOf(stores(files).repo, '/p'), /not an execution: \/p is read through exec\.xpath/, 'a repository: refused, never read another way')
 })

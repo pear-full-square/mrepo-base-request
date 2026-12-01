@@ -54,6 +54,6 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 
 ## `latest.test.js`
 
-- latestOf: an action's read through exec.xpath, the latest taken; none; a tombstone as it is; no topic refused; no execution refused
+- latestOf: an action's read through exec.xpath, the latest taken; none; a tombstone as it is; a latest that is no record refused; no topic refused; no execution refused
 - readLatest: by what it is given, an execution through exec.xpath, a repository hardcoded; hookOf and manifestOf on it
 - updateOf: a document topic changed by an action, merged on its latest read through exec.xpath; the next record returned, nothing written
