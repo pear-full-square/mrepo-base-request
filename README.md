@@ -315,6 +315,13 @@ setting.
   only, the deploy waiting for it), and `decommission` when a teardown
   asks, before it is stopped; the service fires `initialise`, `start`,
   `stop`, `shutdown`.
+- **The install's sources** (`sourcesOf(manifest)`, `available(folders)`,
+  `lib/sources.js`): the folders a packages manifest records
+  (`folder:<path>`), and every package they offer, `{ pkg, file }`, the
+  first folder that holds one winning; what documents the sources reads
+  them so (`mrepo-base-info`'s `extract`). The boot's own reading
+  (`mrepo-base-boot`, `fetch`) and the registry's (`mrepo-base-avro-registry`,
+  `internal/store`) stay theirs for now (`base-docs-hdlc`, `known-issues`).
 - **A layer's records** (`layer(ctx, branch)`): one JSON document a
   record, `<name>.json`, listed in the order they arrived (the commit
   chain). A layer's config, `.layer.json` (committed with it when built from
@@ -327,4 +334,4 @@ setting.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (state, internal), hooks and a script's lines, what a setup lays, flags, the log, a record; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (state, internal), hooks and a script's lines, what a setup lays, flags, the log, a record, the install's sources; each test by its name in [test/](test/).
