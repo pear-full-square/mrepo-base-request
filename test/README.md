@@ -34,6 +34,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 ## `pass.test.js`
 
 - a request from the inbox: taken in with no type check, understood from its line, queued, begun on its branch; returned: in done, sent back
+- --flags help at the door: the command rewritten to help/annotate at its URI before it, its line kept as typed; its protocol not here: not run, returned failed
 - refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in
 - no type check at the inbox: a record taken in as it is written (internal is trusted), a field its type does not name and all
 - the mrepo's own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits

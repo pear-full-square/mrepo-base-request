@@ -53,6 +53,20 @@ test('a request from the inbox: taken in with no type check, understood from its
   t.alike(await layer(ctx, EXECUTE).list(), [], 'out of execute')
 })
 
+test('--flags help at the door: the command rewritten to help/annotate at its URI before it, its line kept as typed; its protocol not here: not run, returned failed', async (t) => {
+  const ctx = await mrepo(t)
+  const o = drop(ctx.dir, asked('crud/create notes/a "x y" --flags help log=debug', from))
+  await pass(ctx)
+  const [p] = await principals(ctx)
+  t.alike([p.name, p.request.command, p.request.form], [nameOf(o), 'crud/create notes/a "x y" --flags help log=debug', { protocol: 'help', action: 'annotate', uri: ['main', 'notes/a'], args: ['crud/create', 'x y'], flags: { ...NONE, log: 'debug' } }], 'begun as help/annotate at the command\'s URI, its arguments the command\'s <protocol>/<action> and its own; the help flag gone, the others kept; its line as typed')
+  const without = await mrepo(t, { protocols: { crud: protocols.crud } })
+  const n = drop(without.dir, asked('crud/read x --flags help', from))
+  await pass(without)
+  const r = (await read(without, DONE, nameOf(n))).value
+  t.alike([r.returned.status, r.returned.message], ['failed', 'Not run: its flags.\nhelp: no protocol help here'], 'no help protocol here: the command not run, said why')
+  t.alike(await principals(without), [], 'nothing begun')
+})
+
 test('refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in', async (t) => {
   const ctx = await mrepo(t)
   const dropped = {
