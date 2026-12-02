@@ -4,7 +4,7 @@ import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
 import { record, pathOf } from 'mycelium-topic-folder'
-import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -202,19 +202,19 @@ test('flags: written after a command\'s URI, that step\'s; -- says where what fo
   t.alike(sorted({ layer: 'request/done' }), { flags: { layer: 'request/done' }, ignored: [] })
   t.is(sorted({ layer: true }).ignored[0].why, 'layer=: not a value it takes')
   // the enumeration: one that is not there, or a value its flag does not take, is ignored, and said
-  t.alike(Object.keys(FLAGS), ['log', 'layer', 'physical', 'batch'])
+  t.alike(Object.keys(FLAGS), ['log', 'layer', 'physical', 'batch', 'help'])
   t.alike([sorted({ batch: '2' }).flags, sorted({ batch: '0' }).ignored.length, sorted({ batch: 'many' }).ignored.length], [{ batch: '2' }, 1, 1], 'batch: a number of records, written as text')
   t.alike([modeOf({}), modeOf(undefined), modeOf({ physical: true }), modeOf({ physical: 'yes' })], ['logical', 'logical', 'physical', 'logical'], 'how a URI is read: logical when nothing is said; physical where its flag is written, as it stands alone')
   t.alike(sorted({ log: 'verbose' }), { flags: { log: 'verbose' }, ignored: [] })
   const s = sorted({ log: 'loud', nope: true, other: 'x' })
   t.alike(s.flags, {}, 'ignored')
-  t.alike(s.ignored.map(i => i.why), ['log=loud: not one of info, verbose, debug', 'no flag: nope (batch, layer, log, physical)', 'no flag: other (batch, layer, log, physical)'])
+  t.alike(s.ignored.map(i => i.why), ['log=loud: not one of info, verbose, debug', 'no flag: nope (batch, help, layer, log, physical)', 'no flag: other (batch, help, layer, log, physical)'])
   t.alike(sorted({ log: true }).ignored.map(i => i.why), ['log=: not one of info, verbose, debug'], 'a flag that takes a value, written alone')
   t.alike(sorted(undefined), { flags: {}, ignored: [] })
   // in a form: a record, a field each flag there is, each its own type
-  t.alike(NONE, { log: null, layer: null, physical: false, batch: null }, 'none written: one that stands alone false, one that takes a value null')
+  t.alike(NONE, { log: null, layer: null, physical: false, batch: null, help: false }, 'none written: one that stands alone false, one that takes a value null')
   t.alike(typed({ log: 'debug', physical: true }), { ...NONE, log: 'debug', physical: true }, 'those written, each its type')
-  t.alike([sorted(NONE), chained(typed({ log: 'debug' })), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, 'request', 'logical'], 'read the same as written: null and false are not written')
+  t.alike([sorted(NONE), chained(typed({ log: 'debug' })), rewrites(typed({ help: true })).map(([f]) => f), layerOf(typed({ layer: 'request' })), modeOf(NONE)], [{ flags: {}, ignored: [] }, { log: 'debug' }, ['help'], 'request', 'logical'], 'read the same as written: null and false are not written')
 })
 
 test('the flag unit: a folder a flag, each listed, its declaration; what holds down a chain; strict: what keeps a command from being run', (t) => {
@@ -222,28 +222,38 @@ test('the flag unit: a folder a flag, each listed, its declaration; what holds d
   const folders = readdirSync(here, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
   t.alike(Object.keys(FLAGS).sort(), folders, 'every folder of flags/ listed, each listed one a folder')
   for (const [name, f] of Object.entries(FLAGS)) {
-    t.ok(['modifier', 'option'].includes(f.kind) && ['chain', 'step'].includes(f.scope), `${name}: its kind and its scope`)
+    t.ok(['modifier', 'option', 'rewrite'].includes(f.kind) && ['chain', 'step', 'last'].includes(f.scope), `${name}: its kind and its scope`)
     t.ok(f.values === null || Array.isArray(f.values) || f.values instanceof RegExp, `${name}: its values, a list, a pattern or none`)
   }
-  t.alike(chained({ log: 'debug', layer: 'request', nope: true }), { log: 'debug', layer: 'request', nope: true }, 'held down a chain (one there is none of: carried, said where it arrives)')
+  t.alike(chained({ log: 'debug', help: true, layer: 'request', nope: true }), { log: 'debug', layer: 'request', nope: true }, 'held down a chain: all but a step\'s or the last command\'s (one there is none of: carried, said where it arrives)')
+  t.alike(rewrites({ log: 'debug', help: true }).map(([flag]) => flag), ['help'])
+  t.ok(FLAGS.help.kind === 'rewrite' && FLAGS.help.scope === 'last' && FLAGS.help.values === null && FLAGS.help.protocol === 'help', 'help: a rewrite, last, no value, its protocol help')
+  // help: the command it is on becomes help/annotate at the same URI, before the door
+  const both = { crud: { actions: { read: { uris: ['**'] } } }, help: { default: 'annotate', actions: { annotate: { uris: ['**'], args: ['command'] } } } }
+  const help = read(['crud/read', 'swarms', 'x', '--flags', 'help', 'log=debug'], both, STANDING)
+  t.alike([help.protocol, help.action, help.uri, help.args, help.flags], ['help', 'annotate', ['main', 'swarms'], ['crud/read', 'x'], { log: 'debug' }], 'help/annotate at its URI, its arguments the command\'s <protocol>/<action> and its own; its flag gone, the others kept')
+  t.is(check(help, { service: null, protocols: both }), null, 'the door checks the rewritten command')
   // strict: nothing of the command run, said why
-  const both = { crud: { actions: { read: { uris: ['**'] } } } }
-  t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (batch, layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
+  t.alike(problems(read(['crud/read', 'x', '--flags', 'nope', 'log=loud'], both, STANDING), both), ['no flag: nope (batch, help, layer, log, physical)', 'log=loud: not one of info, verbose, debug'], 'a flag that is none; a value its flag does not take: each said')
   t.alike(problems(read(['crud/read', 'x', '--flags', 'physical=yes'], both, STANDING), both), ['physical takes no value'], 'a value its flag does not take')
+  t.alike(problems(read(['crud/read', 'x', '--flags', 'help=yes'], both, STANDING), both), ['help takes no value'], 'one that stands alone, given a value')
+  t.alike(problems(read(['crud/read', 'x', '--flags', 'help'], { crud: both.crud }, STANDING), { crud: both.crud }), ['help: no protocol help here'], 'a rewrite whose protocol is not here: not rewritten, said')
   const haicc = { ...both, haicc: { default: 'goto', actions: { goto: { command: true, uris: ['**'] } } } }
-  t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'log=debug'], haicc, STANDING).args, ['crud/read', 'x', '--flags', 'log=debug'], 'written after the last command\'s URI: that command\'s, passed on as written')
+  t.alike(problems(read(['haicc', 'host', '--flags', 'help', '--', 'crud/read', 'x'], haicc, STANDING), haicc), ['help: on the last command only (it rewrites the command it is on)'], 'a rewrite on a command that passes on: not the last')
+  t.alike(read(['haicc', 'host', 'crud/read', 'x', '--flags', 'help'], haicc, STANDING).args, ['crud/read', 'x', '--flags', 'help'], 'written after the last command\'s URI: that command\'s, passed on as written')
   t.alike(problems(read(['crud/read', 'x', '--flags', 'log=debug'], both, STANDING), both), [], 'nothing in the way')
-  // help, feedback (rewrites, and their checks; feedback a tail) and
-  // container come back with the help, haici and container packages
+  // feedback (a rewrite, a tail) and container come back with the haici
+  // and container packages
 })
 
 test('a command sent on: the flags in force written into its line, those that hold down a chain', (t) => {
   const haicc = { haicc: { default: 'goto', actions: { goto: { command: true } } } }
-  const held = { ...NONE, log: 'debug', physical: true }
-  t.alike(carrying(['crud/read', 'x', 'y'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', '--', 'y'], 'a list of its own after its URI, closed')
+  const held = { ...NONE, log: 'debug', physical: true, help: true }
+  t.alike(carrying(['crud/read', 'x', 'y'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', '--', 'y'], 'a list of its own after its URI, closed; a rewrite, the last command\'s, not taken')
   t.alike(carrying(['crud/read'], held), ['crud/read', '--flags', 'log=debug', 'physical', '--'], 'no URI written: after its first word')
   t.alike(carrying(['crud/read', 'x', '--flags', 'log=verbose', 'layer=request'], held), ['crud/read', 'x', '--flags', 'log=debug', 'physical', 'log=verbose', 'layer=request'], 'its own list: at its head, what it writes itself after')
   t.alike(read(carrying(['crud/read', 'x', '--flags', 'log=verbose'], held), {}, STANDING).flags, { log: 'verbose', physical: true }, 'and what it writes itself holds')
+  t.alike(carrying(['haicc', 'host', 'crud/read', 'x', '--flags', 'help'], held, haicc), ['haicc', 'host', '--flags', 'log=debug', 'physical', '--', 'crud/read', 'x', '--flags', 'help'], 'help written on the next command: left as written, its own')
   t.alike(carrying(['haicc', 'host', 'crud/read', 'x', '--flags', 'log=verbose'], held, haicc), ['haicc', 'host', '--flags', 'log=debug', 'physical', '--', 'crud/read', 'x', '--flags', 'log=verbose'], 'a command that passes on: its own step\'s list, the next command\'s left as written')
   t.alike(carrying(['crud/read', 'x'], NONE), ['crud/read', 'x'], 'none in force: as it was')
 })
@@ -282,7 +292,7 @@ test('a record: a data container, its value\'s type in its headers; around a req
   t.exception(() => continuationOf('x'.repeat(CEILING + 1)), /not a continuation: 65537 bytes \(at most 65536\)/, 'at most CEILING bytes')
   t.exception(() => continuationOf('  \n'), /its script, shell text/, 'an empty script: none')
   t.exception(() => continuationOf([['service/start']]), /its script, shell text/, 'a list of commands: the form of before, refused')
-  t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (batch, layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
+  t.alike(sorted({ continuation: 'start' }).ignored.map(i => i.why), ['no flag: continuation (batch, help, layer, log, physical)'], 'no flag asks for a script: a deploy goes on with its commission hook')
 })
 
 test('laid: one rule, a package\'s setup as it crosses in: runtime config from the last package only; a laid record at any position stamped by the clock; the hook files one record; the rest as they are', (t) => {

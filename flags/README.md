@@ -14,20 +14,22 @@ module's test fails for a folder not listed).
 - [layer](layer/)
 - [physical](physical/)
 - [batch](batch/)
+- [help](help/)
 
-`help`, `feedback` (rewrites) and `container` (an option on a deploy)
-come back with the help, haici and container packages, when they are
-brought over; none is here until then, and nor is what only they use:
-the rewrite (a kind, its scope `last`, its declaration's `protocol` and
-`rewrite`, its checks) and the tail (a flag's value every word after
-it, `feedback`'s).
+`feedback` (a rewrite, a tail) and `container` (an option on a deploy)
+come back with the haici and container packages, when they are brought
+over; neither is here until then, and nor is what only `feedback` uses:
+the tail (a flag's value every word after it).
 
 ## A declaration
 
 - `kind`: `modifier` (how the request is handled: its log), `option`
-  (what an action is asked to do differently: a layer).
+  (what an action is asked to do differently: a layer), `rewrite` (the
+  command it is on becomes another before the door: the door checks the
+  rewritten one: `help`).
 - `scope`: `chain` (holds down a chain until changed: a command sent on
-  takes it with it), `step` (the step it is written on).
+  takes it with it), `step` (the step it is written on), `last` (the
+  last command of a chain only: a rewrite).
 - `values`: a list, a pattern its value is written to, or `null` (it
   stands alone).
 - In a request's form: a field of its flags' record, by its `values`: a
@@ -36,10 +38,13 @@ it, `feedback`'s).
   (`haiccing/base-package-runtime`, `types/request.avsc`,
   `requestFlags`), with its default: its test fails for a flag with no
   field.
+- A rewrite: `protocol`, the protocol its command becomes a request of,
+  and `rewrite(form, value)`, the form it becomes.
 
 ## Strict
 
-A flag that is not one, or a value its flag does not take: nothing of
-the command is executed. The request is returned `failed`:
+A flag that is not one, a value its flag does not take, a rewrite on a
+command that is not the last, a rewrite whose protocol is not here,
+more than one rewrite: nothing of the command is executed. The request is returned `failed`:
 `Not run: its flags.`, then the reasons, a line each, each a warning in
 its log too (`request.flag`).

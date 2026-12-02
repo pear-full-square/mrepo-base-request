@@ -199,17 +199,19 @@ setting.
   `FLAGS`: the flags there are, each its declaration (`flags/`): its
   kind, its scope, the values it takes (`log`: `info`, `verbose`,
   `debug`); `sorted(flags)`: those, and the others, each with why.
-  **Strict** (`problems(form, protocols)`): a flag that is none, or a
-  value its flag does not take: nothing of the command is run; at the
-  door the request is returned `failed`, `Not run: its flags.`, then
-  each reason a line, each a warning in its log too.
-  The flags there are now: `log`, `layer`, `physical`; `help` and
-  `feedback` (rewrites, to `help/annotate` and `haici/feedback`: the
-  command a rewrite flag is on made another request before the door;
-  `feedback` a tail, its text every word after it) and `container` (a
-  deploy into a container) come back with the help, haici and container
-  packages, when they are brought over, and the rewrite, the tail and
-  their checks with them.
+  **Strict** (`problems(form, protocols)`): a flag that is none, a
+  value its flag does not take, a rewrite on a command that is not the
+  last, a rewrite whose protocol is not here, more than one rewrite:
+  nothing of the command is run; at the door the request is returned
+  `failed`, `Not run: its flags.`, then each reason a line, each a
+  warning in its log too.
+  The flags there are now: `log`, `layer`, `physical`, `batch`, `help`
+  (a rewrite, `rewrites(flags)`: the command it is on made
+  `help/annotate` at the same URI before the door, which checks that
+  one; in `read`). `feedback` (a rewrite to `haici/feedback`, a tail,
+  its text every word after it) and `container` (a deploy into a
+  container) come back with the haici and container packages, when
+  they are brought over, and the tail with them.
 - **A request's URI is relative**: no leading slash, as written where
   its writer stands. `.` is the position itself, and so is none given;
   `./x` is `x`. A leading slash is refused.
