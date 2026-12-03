@@ -18,7 +18,8 @@ module's test fails for a folder not listed).
 
 `feedback` (a rewrite, a tail) comes back with the haici package
 (the human, 2026-12-03: "Go ahead"; "Put it in it's own package"), the tail with it (a flag's value every word
-after it); `container` (an option on a deploy) with the container
+after it: kept as settled, 2026-11-20, "all text after it is the
+feedback text" (the human, 2026-12-03: "agreed, go ahead", on the opening review)); `container` (an option on a deploy) with the container
 package, when it is brought over.
 
 ## A declaration
