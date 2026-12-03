@@ -30,11 +30,13 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - laid: one rule, a package's setup as it crosses in: runtime config from the last package only; a laid record at any position stamped by the clock; the hook files one record; the rest as they are
 - the runtime layer's topics; the identity; the packages manifest; the runtime's data reads the service state's latest (mycelium-topic-folder's latest)
 - check: an internal request, the mrepo's own: any layer, an action its config does not name; an action that names its states still by them
+- a command as its writer would type it: its URI at its layer, its arguments, its flags as written, a word quoted as the shell reads it back
 
 ## `pass.test.js`
 
 - a request from the inbox: taken in with no type check, understood from its line, queued, begun on its branch; returned: in done, sent back
 - --flags help at the door: the command rewritten to help/annotate at its URI before it, its line kept as typed; its protocol not here: not run, returned failed
+- --flags feedback at the door: the command rewritten to haici/feedback at its URI before it, its text every word after the flag, its line kept as typed
 - refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in
 - no type check at the inbox: a record taken in as it is written (internal is trusted), a field its type does not name and all
 - the mrepo's own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits

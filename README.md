@@ -208,10 +208,10 @@ setting.
   The flags there are now: `log`, `layer`, `physical`, `batch`, `help`
   (a rewrite, `rewrites(flags)`: the command it is on made
   `help/annotate` at the same URI before the door, which checks that
-  one; in `read`). `feedback` (a rewrite to `haici/feedback`, a tail,
-  its text every word after it) and `container` (a deploy into a
-  container) come back with the haici and container packages, when
-  they are brought over, and the tail with them.
+  one; in `read`), `feedback` (a rewrite to `haici/feedback`, a tail,
+  its text every word after it: `split` reads it). `container` (a
+  deploy into a container) comes back with the container package, when
+  it is brought over.
 - **A request's URI is relative**: no leading slash, as written where
   its writer stands. `.` is the position itself, and so is none given;
   `./x` is `x`. A leading slash is refused.

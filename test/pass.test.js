@@ -11,7 +11,8 @@ import { nameOf } from 'mycelium-topic-folder'
 // test, at build time).
 const protocols = {
   crud: { actions: { read: { uris: ['**'] }, create: { uris: ['<name>/**'], args: ['document'] } } },
-  help: { default: 'annotate', actions: { annotate: { uris: ['**'] } } }
+  help: { default: 'annotate', actions: { annotate: { uris: ['**'] } } },
+  haici: { default: 'feedback', actions: { feedback: { uris: ['**'] } } }
 }
 async function mrepo (t, more = {}) {
   const work = mkdtempSync(join(tmpdir(), 'pass-'))
@@ -67,6 +68,14 @@ test('--flags help at the door: the command rewritten to help/annotate at its UR
   t.alike(await principals(without), [], 'nothing begun')
 })
 
+test('--flags feedback at the door: the command rewritten to haici/feedback at its URI before it, its text every word after the flag, its line kept as typed', async (t) => {
+  const ctx = await mrepo(t)
+  const o = drop(ctx.dir, asked('crud/create notes/a "x y" --flags log=debug feedback the list -- is empty', from))
+  await pass(ctx)
+  const [p] = await principals(ctx)
+  t.alike([p.name, p.request.command, p.request.form], [nameOf(o), 'crud/create notes/a "x y" --flags log=debug feedback the list -- is empty', { protocol: 'haici', action: 'feedback', uri: ['main', 'notes/a'], args: ['the list -- is empty', 'crud/create', 'x y'], flags: { ...NONE, log: 'debug' } }], 'begun as haici/feedback at the command\'s URI, its arguments the text (a -- in it too), then the command\'s <protocol>/<action> and its own; the flags before it kept; its line as typed')
+})
+
 test('refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in', async (t) => {
   const ctx = await mrepo(t)
   const dropped = {
@@ -90,11 +99,11 @@ test('refused at the inbox: returned failed, saying why in words; in done, sent 
   const said = async o => { const r = (await read(ctx, DONE, nameOf(o))).value; return [r.returned.status, r.returned.message] }
   t.alike(await said(dropped.empty), ['failed', 'Refused, nothing run.\nnot a record around a request: no value in it'], 'a record that holds no request: completed failed, the error inside')
   t.alike((await read(ctx, DONE, nameOf(dropped.empty))).value.command, null, 'what stands for it: nothing asked')
-  t.alike(await said(dropped.none), ['failed', 'Refused, nothing run.\nno protocol: nope (crud, help)'], 'the outcome first, then why, a fact a line: the protocols loaded said')
+  t.alike(await said(dropped.none), ['failed', 'Refused, nothing run.\nno protocol: nope (crud, haici, help)'], 'the outcome first, then why, a fact a line: the protocols loaded said')
   t.alike(await said(dropped.line), ['failed', 'Refused, nothing run.\nnot a command: crud/read "x (a quote not closed)'])
   t.alike(await said(dropped.lacks), ['failed', 'Refused, nothing run.\nmissing argument: document'])
-  t.alike(await said(dropped.flag), ['failed', 'Not run: its flags.\nno flag: nope (batch, help, layer, log, physical)\nlog=loud: not one of info, verbose, debug'], 'its flags: nothing of it run, each reason a line')
-  t.alike((await read(ctx, DONE, nameOf(dropped.flag))).value.processing.log.map(e => [e.level, e.event, e.line]), [['warn', 'request.flag', 'no flag: nope (batch, help, layer, log, physical)'], ['warn', 'request.flag', 'log=loud: not one of info, verbose, debug']], 'and each a warning in its log')
+  t.alike(await said(dropped.flag), ['failed', 'Not run: its flags.\nno flag: nope (batch, feedback, help, layer, log, physical)\nlog=loud: not one of info, verbose, debug'], 'its flags: nothing of it run, each reason a line')
+  t.alike((await read(ctx, DONE, nameOf(dropped.flag))).value.processing.log.map(e => [e.level, e.event, e.line]), [['warn', 'request.flag', 'no flag: nope (batch, feedback, help, layer, log, physical)'], ['warn', 'request.flag', 'log=loud: not one of info, verbose, debug']], 'and each a warning in its log')
   t.alike((await layer(ctx, PENDING).read(nameOf(other))).value.command, 'crud/read x', 'its topic not checked (internal is trusted): queued')
   const back = outboxOf(ctx.dir)
   t.alike([dropped.none, dropped.line, dropped.lacks, dropped.flag].map(o => back.has(o)), [true, true, true, true], 'each sent back, where it said its answer goes')

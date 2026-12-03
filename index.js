@@ -37,7 +37,7 @@ import { nameOf, latest } from 'mycelium-topic-folder'
 import { json } from 'mycelium-value'
 import { viewOf, gitdirOf, setting, isWork, SETTING, MREPOS, SCRIPTS } from './lib/view.js'
 import { relative, from, within, slashed, unslashed, segmented, joined, positionOf } from 'mycelium-uri'
-import { interpret, read, carrying, layerFor, problems, passesOn, ROOT, MAIN, STANDING } from './lib/command.js'
+import { interpret, read, carrying, layerFor, asWritten, problems, passesOn, ROOT, MAIN, STANDING } from './lib/command.js'
 import { hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS } from './lib/hooks.js'
 import { latestOf, readLatest, updateOf } from './lib/latest.js'
 import { sourcesOf, available } from './lib/sources.js'
@@ -50,7 +50,7 @@ import { wrapped, opened, handed, needed } from './lib/attachment.js'
 import { printed, openedOwn, OWN } from './lib/printed.js'
 
 export { asked, filled, understood, unread, noted, measured, returned, isReturned, STATUS, wrapped, opened, handed, needed }
-export { latestOf, readLatest, updateOf, sourcesOf, available, read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines, printed, openedOwn, OWN }
+export { latestOf, readLatest, updateOf, sourcesOf, available, read, carrying, lineOf, NONE, typed, MREPOS, SCRIPTS, post, checkpoint, ensure, inboxFolder, inboxOf, outboxOf, hasInbox, drop, completed, offsetOf, queueOf, keyed, streamOf, STREAMS, declarationOf, PLANE, INBOX_LAYER, OUTBOX_LAYER, INBOX, OUTBOX, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, guid, continuationOf, CEILING, logger, LEVELS, ALWAYS, DETAIL, FLAGS, LAYER, MODES, flagsOf, sorted, layerOf, modeOf, chained, rewrites, problems, passesOn, layerFor, asWritten, layer, AUTHOR, viewOf, gitdirOf, setting, isWork, SETTING, interpret, relative, from, within, slashed, unslashed, segmented, joined, positionOf, ROOT, MAIN, STANDING, hookOf, hookFileOf, hooksRecord, HOOKS, HOOKS_TYPE, TRANSITIONS, isRuntimeConfig, laidRecord, laying, words, parse, send, runLines, printed, openedOwn, OWN }
 
 export const PENDING = 'request/pending/default'
 export const EXECUTE = 'request/execute'
