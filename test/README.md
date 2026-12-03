@@ -43,6 +43,10 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - a job's request waiting: its output queued under its parent by the runtime, its continuation, added to the branch, no type checked
 - the jobs' outputs drained: each admitted under the offset its job reserved; admit failing, the output and those after it stay queued for the next call
 
+## `printed.test.js`
+
+- printed: the message, then each attachment a line, a value of AVRO's own types below it; a wrapper of a type not held by its size; a pointer by where it is
+
 ## `request.test.js`
 
 - asked: a request as it arrives, the line as typed, who asked and where its answer goes its own
