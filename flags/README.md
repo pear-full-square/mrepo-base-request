@@ -16,10 +16,10 @@ module's test fails for a folder not listed).
 - [batch](batch/)
 - [help](help/)
 
-`feedback` (a rewrite, a tail) and `container` (an option on a deploy)
-come back with the haici and container packages, when they are brought
-over; neither is here until then, and nor is what only `feedback` uses:
-the tail (a flag's value every word after it).
+`feedback` (a rewrite, a tail) comes back with the haici package
+(the human, 2026-12-03: "Go ahead"; "Put it in it's own package"), the tail with it (a flag's value every word
+after it); `container` (an option on a deploy) with the container
+package, when it is brought over.
 
 ## A declaration
 
