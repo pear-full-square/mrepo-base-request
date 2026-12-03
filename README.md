@@ -287,7 +287,11 @@ setting.
 - **Checked** (`check`): its URI canonical; from outside, against the
   protocols the runtime loaded (`ctx.protocols`): the protocol loaded
   (one that is not, said with those that are), the action configured,
-  the URI one its config names (`matches`); and, as it executes, an
+  what its config asks for given (`missing`, the target first), the URI
+  one its config offers (`offers`: the URI behind the layer it stands at,
+  `uriAt`, a command that passes on in `main` only; one of its patterns,
+  `matches`; a target where the action needs one; the door's rule for a
+  URI, written once, help's `annotate` using it too); and, as it executes, an
   action that names its states in one of them. Nothing of activation:
   every protocol loaded can be requested, no gate for now
   (`base-docs-package`, `mrepo/protocols`, "Gate").

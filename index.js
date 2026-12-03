@@ -98,6 +98,28 @@ export function missing (cfg, uri, args = []) {
   return null
 }
 
+// The URI as written behind its layer: the layer it stands at (main by
+// default, another by its flag; a command that passes on, main only),
+// then what is written behind it, a position or a URI there. -> that URI
+// (`.` the layer itself), or null where the form's URI is not in that layer.
+export function uriAt (form, protocols) {
+  const uri = segmented(form.uri)
+  const at = layerFor(form, protocols)
+  return uri.length >= 2 && uri[0] === at ? joined(uri.slice(1)) : null
+}
+
+// The door's rule for a URI: an action's config offers a form's URI where
+// it is in the layer the form stands at (uriAt), one of its patterns
+// matches it, and, where the action needs a target, the URI is not the
+// position itself (`.`). One rule, the door's (check) and help's (what is
+// offered at a URI). -> true or false
+export function offers (cfg, form, protocols) {
+  if (!cfg) return false
+  if (cfg.target && segmented(form.uri).at(-1) === ROOT) return false
+  const inLayer = uriAt(form, protocols)
+  return inLayer !== null && (cfg.uris || []).some(p => matches(p, inLayer))
+}
+
 // A request checked: null when allowed, else why not.
 //   always             a form, its URI an array of segments, each a
 //                      relative URI in its canonical form
@@ -132,10 +154,9 @@ export function check (value, { service, protocols }, { state = true, internal =
   // and would only be said not offered there)
   const lacks = missing(cfg, uri, value.args)
   if (lacks) return lacks
-  // (the layer it stands at: main by default, another by its flag)
-  const at = layerFor(value, protocols)
-  const inLayer = uri.length >= 2 && uri[0] === at ? joined(uri.slice(1)) : null
-  if (inLayer === null || !(cfg.uris || []).some(p => matches(p, inLayer))) return `not offered: ${protocol} ${action} at ${inLayer ?? joined(uri)}`
+  // the door's rule for a URI (offers: its layer, its patterns; the target
+  // said above already)
+  if (!offers(cfg, value, protocols)) return `not offered: ${protocol} ${action} at ${uriAt(value, protocols) ?? joined(uri)}`
   if (!state) return null
   return now()
 }

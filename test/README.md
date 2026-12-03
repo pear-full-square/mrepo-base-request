@@ -14,6 +14,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - a command interpreted: its parts, the default action, the URI its segments
 - missing: what an action's config asks for and the request does not give
 - matches: a URI against a config's pattern
+- offers: the door's rule for a URI, its layer, its patterns, a target where needed; uriAt, the URI behind its layer
 - check: canonical, loaded, offered there
 - check: nothing of activation, no gate for now: every protocol loaded can be requested from outside, its states where its action names them
 - check: the service's own actions, each in its state

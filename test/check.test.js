@@ -4,7 +4,7 @@ import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
 import { record, pathOf } from 'mycelium-topic-folder'
-import { asWritten, check, matches, missing, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { asWritten, check, matches, missing, offers, uriAt, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -71,6 +71,25 @@ test('matches: a URI against a config\'s pattern', (t) => {
   t.ok(matches('swarms/**', 'swarms') && matches('swarms/**', 'swarms/a/b.json') && !matches('swarms/**', 'nodes/x'))
   t.ok(matches('**', '.') && matches('**', 'anything/at/all'))
   t.ok(matches('<name>/**', 'a') && matches('<name>/**', 'a/b') && !matches('<name>/**', '.'), 'anything below, not the position itself')
+})
+
+test('offers: the door\'s rule for a URI, its layer, its patterns, a target where needed; uriAt, the URI behind its layer', (t) => {
+  const p = { boot: { actions: { deploy: { uris: ['**'], target: true } } }, haicc: { actions: { goto: { uris: ['**'], command: true } } }, rest: { actions: { get: { uris: ['<name>/**'] } } } }
+  const deploy = p.boot.actions.deploy
+  const goto = p.haicc.actions.goto
+  const get = p.rest.actions.get
+  t.ok(offers(deploy, { protocol: 'boot', action: 'deploy', uri: ['main', 'rt'] }, p), 'a position: offered')
+  t.absent(offers(deploy, { protocol: 'boot', action: 'deploy', uri: ['main', '.'] }, p), 'a target needed: not at the position itself')
+  t.absent(offers(deploy, { protocol: 'boot', action: 'deploy', uri: ['main', 'swarms', '.'] }, p), 'nor at a position gone through, itself')
+  t.ok(offers(goto, { protocol: 'haicc', action: 'goto', uri: ['main', '.'] }, p), 'no target asked for: the root will do')
+  t.absent(offers(goto, { protocol: 'haicc', action: 'goto', uri: ['request', 'done'], flags: { layer: 'request' } }, p), 'a command that passes on: main only, whatever its flag says')
+  t.ok(offers(deploy, { protocol: 'boot', action: 'deploy', uri: ['request', 'done'], flags: { layer: 'request' } }, p), 'another layer by its flag: the patterns behind it')
+  t.absent(offers(deploy, { protocol: 'boot', action: 'deploy', uri: ['runtime', 'x'] }, p), 'a URI outside its layer: not offered')
+  t.ok(offers(get, { protocol: 'rest', action: 'get', uri: ['main', 'a', 'b'] }, p) && !offers(get, { protocol: 'rest', action: 'get', uri: ['main', '.'] }, p), 'its patterns')
+  t.absent(offers(undefined, { protocol: 'x', action: 'y', uri: ['main', 'a'] }, p), 'no config: nothing offered')
+  t.is(uriAt({ protocol: 'boot', action: 'deploy', uri: ['main', 'swarms', 'x'] }, p), 'swarms/x', 'a position and the URI written there')
+  t.is(uriAt({ protocol: 'boot', action: 'deploy', uri: ['main', '.'] }, p), '.', 'the layer itself')
+  t.is(uriAt({ protocol: 'boot', action: 'deploy', uri: ['runtime', 'x'] }, p), null, 'not in its layer')
 })
 
 test('check: canonical, loaded, offered there', (t) => {
