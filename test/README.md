@@ -14,6 +14,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - a command interpreted: its parts, the default action, the URI its segments
 - missing: what an action's config asks for and the request does not give
 - matches: a URI against a config's pattern
+- offers: the door's rule for a URI, its layer, its patterns, a target where needed; uriAt, the URI behind its layer
 - check: canonical, loaded, offered there
 - check: nothing of activation, no gate for now: every protocol loaded can be requested from outside, its states where its action names them
 - check: the service's own actions, each in its state
@@ -30,10 +31,13 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - laid: one rule, a package's setup as it crosses in: runtime config from the last package only; a laid record at any position stamped by the clock; the hook files one record; the rest as they are
 - the runtime layer's topics; the identity; the packages manifest; the runtime's data reads the service state's latest (mycelium-topic-folder's latest)
 - check: an internal request, the mrepo's own: any layer, an action its config does not name; an action that names its states still by them
+- a command as its writer would type it: its URI at its layer, its arguments, its flags as written, a word quoted as the shell reads it back
 
 ## `pass.test.js`
 
 - a request from the inbox: taken in with no type check, understood from its line, queued, begun on its branch; returned: in done, sent back
+- --flags help at the door: the command rewritten to help/annotate at its URI before it, its line kept as typed; its protocol not here: not run, returned failed
+- --flags feedback at the door: the command rewritten to haici/feedback at its URI before it, its text every word after the flag, its line kept as typed
 - refused at the inbox: returned failed, saying why in words; in done, sent back; the next one taken in
 - no type check at the inbox: a record taken in as it is written (internal is trusted), a field its type does not name and all
 - the mrepo's own: a line or its words, written as anyone writes one; trusted, its URI and its arguments still checked; nobody waits
@@ -41,6 +45,10 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - a subrequest's answer back through the inbox, no type checked: admitted as its parent's continuation, added to the parent's branch by parent.number; a second, or one for no parent here, a stray
 - a job's request waiting: its output queued under its parent by the runtime, its continuation, added to the branch, no type checked
 - the jobs' outputs drained: each admitted under the offset its job reserved; admit failing, the output and those after it stay queued for the next call
+
+## `printed.test.js`
+
+- printed: the message, then each attachment a line, a value of AVRO's own types below it; a wrapper of a type not held by its size; a pointer by where it is
 
 ## `request.test.js`
 
@@ -57,3 +65,7 @@ The tests of mrepo-base-request, a section per file, each test by its name.
 - latestOf: an action's read through exec.xpath, the latest taken; none; a tombstone as it is; a latest that is no record refused; no topic refused; no execution refused
 - readLatest: by what it is given, an execution through exec.xpath, a repository hardcoded; hookOf and manifestOf on it
 - updateOf: a document topic changed by an action, merged on its latest read through exec.xpath; the next record returned, nothing written
+
+## `sources.test.js`
+
+- the install's sources: the folders a manifest records; the packages they offer, each its bundle's file, the first folder winning

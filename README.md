@@ -199,17 +199,19 @@ setting.
   `FLAGS`: the flags there are, each its declaration (`flags/`): its
   kind, its scope, the values it takes (`log`: `info`, `verbose`,
   `debug`); `sorted(flags)`: those, and the others, each with why.
-  **Strict** (`problems(form, protocols)`): a flag that is none, or a
-  value its flag does not take: nothing of the command is run; at the
-  door the request is returned `failed`, `Not run: its flags.`, then
-  each reason a line, each a warning in its log too.
-  The flags there are now: `log`, `layer`, `physical`; `help` and
-  `feedback` (rewrites, to `help/annotate` and `haici/feedback`: the
-  command a rewrite flag is on made another request before the door;
-  `feedback` a tail, its text every word after it) and `container` (a
-  deploy into a container) come back with the help, haici and container
-  packages, when they are brought over, and the rewrite, the tail and
-  their checks with them.
+  **Strict** (`problems(form, protocols)`): a flag that is none, a
+  value its flag does not take, a rewrite on a command that is not the
+  last, a rewrite whose protocol is not here, more than one rewrite:
+  nothing of the command is run; at the door the request is returned
+  `failed`, `Not run: its flags.`, then each reason a line, each a
+  warning in its log too.
+  The flags there are now: `log`, `layer`, `physical`, `batch`, `help`
+  (a rewrite, `rewrites(flags)`: the command it is on made
+  `help/annotate` at the same URI before the door, which checks that
+  one; in `read`), `feedback` (a rewrite to `haici/feedback`, a tail,
+  its text every word after it: `split` reads it). `container` (a
+  deploy into a container) comes back with the container package, when
+  it is brought over.
 - **A request's URI is relative**: no leading slash, as written where
   its writer stands. `.` is the position itself, and so is none given;
   `./x` is `x`. A leading slash is refused.
@@ -285,7 +287,11 @@ setting.
 - **Checked** (`check`): its URI canonical; from outside, against the
   protocols the runtime loaded (`ctx.protocols`): the protocol loaded
   (one that is not, said with those that are), the action configured,
-  the URI one its config names (`matches`); and, as it executes, an
+  what its config asks for given (`missing`, the target first), the URI
+  one its config offers (`offers`: the URI behind the layer it stands at,
+  `uriAt`, a command that passes on in `main` only; one of its patterns,
+  `matches`; a target where the action needs one; the door's rule for a
+  URI, written once, help's `annotate` using it too); and, as it executes, an
   action that names its states in one of them. Nothing of activation:
   every protocol loaded can be requested, no gate for now
   (`base-docs-package`, `mrepo/protocols`, "Gate").
@@ -315,6 +321,13 @@ setting.
   only, the deploy waiting for it), and `decommission` when a teardown
   asks, before it is stopped; the service fires `initialise`, `start`,
   `stop`, `shutdown`.
+- **The install's sources** (`sourcesOf(manifest)`, `available(folders)`,
+  `lib/sources.js`): the folders a packages manifest records
+  (`folder:<path>`), and every package they offer, `{ pkg, file }`, the
+  first folder that holds one winning; what documents the sources reads
+  them so (`mrepo-base-info`'s `extract`). The boot's own reading
+  (`mrepo-base-boot`, `fetch`) and the registry's (`mrepo-base-avro-registry`,
+  `internal/store`) stay theirs for now (`base-docs-hdlc`, `known-issues`).
 - **A layer's records** (`layer(ctx, branch)`): one JSON document a
   record, `<name>.json`, listed in the order they arrived (the commit
   chain). A layer's config, `.layer.json` (committed with it when built from
@@ -327,4 +340,4 @@ setting.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (state, internal), hooks and a script's lines, what a setup lays, flags, the log, a record; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the inbox on p2p-git and native git, the pass (a request taken in, refused, the mrepo's own, its number kept by name and going on after a restart, a subrequest's answer back through the inbox as its parent's continuation, the jobs' outputs drained), a request's steps, a command interpreted, the check of a request (state, internal), hooks and a script's lines, what a setup lays, flags, the log, a record, the install's sources; each test by its name in [test/](test/).
