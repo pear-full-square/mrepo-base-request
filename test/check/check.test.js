@@ -4,7 +4,7 @@ import { tmpdir } from 'bare-os'
 import { join, dirname } from 'bare-path'
 import { fileURLToPath } from 'bare-url'
 import { record, pathOf } from 'mycelium-topic-folder'
-import { asWritten, check, matches, missing, offers, uriAt, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../index.js'
+import { asWritten, check, matches, missing, offers, uriAt, hookOf, hookFileOf, hooksRecord, isRuntimeConfig, laidRecord, laying, HOOKS, parse, words, requestRecord, REQUEST, IDENTITY, IDENTITY_TYPE, SERVICE_STATE, identityRecord, MANIFEST, MANIFEST_TYPE, manifestOf, runtimeData, continuationOf, CEILING, logger, LEVELS, FLAGS, LAYER, layerOf, modeOf, flagsOf, sorted, chained, rewrites, problems, interpret, read, carrying, lineOf, NONE, typed, relative, from, within, slashed, unslashed, segmented, joined, ROOT, MAIN, STANDING, send, inboxOf, outboxOf, returned, INBOX, OUTBOX } from '../../index.js'
 
 // The protocols as a runtime loaded them: each action's URIs (patterns
 // written at main, where the outside stands), and the states that allow it
@@ -237,7 +237,7 @@ test('flags: written after a command\'s URI, that step\'s; -- says where what fo
 })
 
 test('the flag unit: a folder a flag, each listed, its declaration; what holds down a chain; strict: what keeps a command from being run', (t) => {
-  const here = join(dirname(fileURLToPath(import.meta.url)), '..', 'flags')
+  const here = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'flags')
   const folders = readdirSync(here, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
   t.alike(Object.keys(FLAGS).sort(), folders, 'every folder of flags/ listed, each listed one a folder')
   for (const [name, f] of Object.entries(FLAGS)) {

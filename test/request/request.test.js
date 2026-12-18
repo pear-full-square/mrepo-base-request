@@ -3,7 +3,7 @@
 // Its check against the types themselves is the runtime package's
 // (its test/types): a type is a package's, not a module's.
 import test from 'brittle'
-import { needed, asked, filled, understood, noted, measured, returned, isReturned, wrapped, opened, handed, STATUS, NONE } from '../index.js'
+import { needed, asked, filled, understood, noted, measured, returned, isReturned, wrapped, opened, handed, STATUS, NONE } from '../../index.js'
 import { primitiveOf } from 'mycelium-avro'
 
 const PROTOCOLS = { crud: { default: 'read', actions: { read: { uris: ['**'] } } }, haicc: { default: 'goto', actions: { goto: { uris: ['**'], command: true } } } }

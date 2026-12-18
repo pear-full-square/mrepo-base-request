@@ -2,10 +2,12 @@
 
 How much the request's log holds: `info` without the flag, `verbose`, `debug`.
 
-`--flags log=verbose` keeps an action's steps, `debug` its internals
-and the boundary's own steps too; errors and warnings always.
+## Use
+
+- **verbose**: `--flags log=verbose` keeps an action's steps.
+- **debug**: keeps its internals and the boundary's own steps too.
+- **Always**: errors and warnings.
 
 ## Declaration
 
-A `modifier`, `chain` (a command sent on keeps it until changed);
-values `info`, `verbose`, `debug`.
+- **Declaration**: a `modifier`, `chain`, a command sent on keeping it until changed; values `info`, `verbose`, `debug`.

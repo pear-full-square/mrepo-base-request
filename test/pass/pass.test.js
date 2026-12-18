@@ -3,7 +3,7 @@ import fs, { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, requestRecord, asked, returned, noted, isReturned, isInternal, outboxOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../index.js'
+import { request, admit, drain, internal, ensure, AUTHOR, INBOX_LAYER, principals, begin, refusal, drop, post, layer, requestRecord, asked, returned, noted, isReturned, isInternal, outboxOf, numberOf, requestBranch, NEXT, PENDING, EXECUTE, DONE, NONE } from '../../index.js'
 import { nameOf } from 'mycelium-topic-folder'
 
 // No types in the context: the pass checks none (internal is trusted; what

@@ -2,7 +2,7 @@
 // each attachment, opened by AVRO's own types only.
 import test from 'brittle'
 import { primitiveOf } from 'mycelium-avro'
-import { printed, openedOwn } from '../index.js'
+import { printed, openedOwn } from '../../index.js'
 
 const encoded = (type, value) => Buffer.from(primitiveOf(type).toBuffer(value)).toString('base64')
 

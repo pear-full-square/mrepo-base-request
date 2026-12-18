@@ -4,7 +4,7 @@ import test from 'brittle'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
-import { sourcesOf, available } from '../index.js'
+import { sourcesOf, available } from '../../index.js'
 
 // a sources folder: its organisations, each { <package>: bundle there? }
 function folder (orgs) {

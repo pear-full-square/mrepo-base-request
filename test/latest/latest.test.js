@@ -4,7 +4,7 @@
 // the runtime's own hardcoded (a repository stand-in).
 import test from 'brittle'
 import { pathOf } from 'mycelium-topic-folder'
-import { latestOf, readLatest, updateOf, manifestOf, hookOf, hooksRecord, HOOKS, MANIFEST } from '../index.js'
+import { latestOf, readLatest, updateOf, manifestOf, hookOf, hooksRecord, HOOKS, MANIFEST } from '../../index.js'
 
 // a topic's records by path; an execution's xpath over them (its latest
 // first), a repository's select and read
